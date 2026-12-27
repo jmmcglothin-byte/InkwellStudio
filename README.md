@@ -143,14 +143,6 @@ Each message sends the conversation and the notes ticked under "Notes to include
 - Print-ready CMYK files with bleed.
 - Phone use. The app and the vault must be on the same computer.
 
-## Building the video
-
-The **Video** stage works once an episode's images are finished. Claude plans each panel, the app cuts out the layers and draws the shot with WebGL on the graphics card, and Claude checks still frames. Approving it encodes an H.264 MP4 with AAC sound, using the graphics card's encoder where the computer offers one.
-
-New effects are small pieces of GLSL. Approved ones are saved as notes in `06 Production/Effects Library` in the vault. Your own sounds go in `06 Production/Sounds` as MP3 or WAV files.
-
-The app uses [OpenCV.js](https://github.com/TechStark/opencv-js) (Apache 2.0), [Mediabunny](https://mediabunny.dev) and its AAC encoder (MPL 2.0, with FFmpeg code under the LGPL), and the Permanent Marker font (Apache 2.0).
-
 ## Working on the app
 
 `npm install`, then `npm start` opens it from the source. `npm run browser` runs it in a normal browser instead.

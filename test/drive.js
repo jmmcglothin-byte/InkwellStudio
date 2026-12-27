@@ -13,13 +13,11 @@ async function page() {
   const press = t => run(`(() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(t)}); if (!b) throw new Error('No button: ' + ${JSON.stringify(t)}); b.click(); return true; })()`);
   const photo = async n => { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.mkdirSync('shots', { recursive: true }); fs.writeFileSync(`shots/${n}.png`, Buffer.from(s.result.data, 'base64')); };
   const type = async text => { await press('Open'); await wait(1500); await press('Notes'); await wait(800); await press('First note'); await wait(800); await run(`document.querySelector('.paper textarea').focus()`); await send('Input.insertText', { text }); await wait(1200); };
-  await until(job === 'video' ? `!!document.querySelector('.bar')` : `!!document.querySelector('.proj')`, 'the projects page'); console.log('Running version', await run('inkwell.version'));
+  await until(`!!document.querySelector('.proj')`, 'the projects page'); console.log('Running version', await run('inkwell.version'));
   if (job === 'update') {
     await photo('1-projects'); await type('TYPED BEFORE UPDATE '); await photo('2-note');
     await until(`[...document.querySelectorAll('button')].some(b => b.textContent === 'Restart to update')`, 'the update to download', 180); await photo('3-update-ready');
     await press('Restart to update'); await wait(800); await photo('4-update-question'); await press('Save and restart'); await wait(1500);
-  } else if (job === 'video') {
-    const r = await run('VideoStage({ pad: String, busy: new Map() }).selfTest()'); console.log(JSON.stringify(r)); if (r.errors || r.effects < 25 || Math.abs(r.cut - .125) > .06 || r.bytes < 20000) throw new Error('The video self-test failed.');
   } else if (job === 'type') { await type('TYPED BEFORE CLOSING '); }
   console.log('Done: ' + job); process.exit(0);
 })().catch(e => { console.error(e.message); process.exit(1); });

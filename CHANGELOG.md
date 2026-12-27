@@ -1,5 +1,11 @@
 # Changes
 
+## 1.3.0
+
+- The video builder is gone. Its motion and sound weren't good enough, so a Claude chat makes the final video again, from the hand-off folder.
+- The app is back to its main job: script, references, panels, layers, briefs, voices and the hand-off.
+- Faster reviews, lessons from each fix, the whole-episode check and the posting kit all stay.
+
 ## 1.2.0
 
 - The app now builds the finished video. The new Video stage plans the camera, effects, captions, sound and cuts with Claude, draws them on your graphics card, and checks still frames before you watch.

@@ -5,8 +5,6 @@ const FIRST_PORT = Number(process.env.PORT) || 4747, SIX_HOURS = 6 * 60 * 60 * 1
 let win, server, port = FIRST_PORT, quitting = false, installing = false, noAnswer = null, update = { state: 'idle' };
 const waiting = new Map(); let ticket = 0;
 
-// Use the main graphics card, on computers that have two.
-app.commandLine.appendSwitch('force_high_performance_gpu');
 if (!app.requestSingleInstanceLock()) app.quit(); else {
   app.setAppUserModelId('com.jmmcglothin.inkwellstudio');
   app.on('second-instance', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
@@ -41,7 +39,7 @@ async function start() {
 
 /* ---------- the window ---------- */
 function openWindow() {
-  win = new BrowserWindow({ width: 1440, height: 920, minWidth: 900, minHeight: 620, show: false, backgroundColor: '#04081a', title: 'Inkwell Studio', icon: path.join(__dirname, '..', 'public', 'icon.png'), titleBarStyle: 'hidden', titleBarOverlay: { color: '#04081a', symbolColor: '#fbeee0', height: 43 }, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, backgroundThrottling: false, nodeIntegration: false, sandbox: true, additionalArguments: [`--inkwell-version=${app.getVersion()}`] } });
+  win = new BrowserWindow({ width: 1440, height: 920, minWidth: 900, minHeight: 620, show: false, backgroundColor: '#04081a', title: 'Inkwell Studio', icon: path.join(__dirname, '..', 'public', 'icon.png'), titleBarStyle: 'hidden', titleBarOverlay: { color: '#04081a', symbolColor: '#fbeee0', height: 43 }, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, additionalArguments: [`--inkwell-version=${app.getVersion()}`] } });
   const home = `http://localhost:${port}`, w = win.webContents;
   win.once('ready-to-show', () => { win.maximize(); win.show(); });
   // Links to other sites open in the normal browser. This window only ever shows the app.

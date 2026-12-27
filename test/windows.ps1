@@ -36,7 +36,6 @@ if ($window) { [void]$window.CloseMainWindow() }
 Check 'closes from the window button' (WaitFor 30 { -not (Running) })
 Start-Process $exe '--remote-debugging-port=9333'
 node test/drive.js type; Check 'opens and takes typing after the update' ($LASTEXITCODE -eq 0)
-node test/drive.js video; Check 'draws every effect, cuts out a layer and makes a video with sound' ($LASTEXITCODE -eq 0)
 $window = Running | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1; if ($window) { [void]$window.CloseMainWindow() }
 Check 'closes again' (WaitFor 30 { -not (Running) })
 Check 'work typed before closing is in the vault' ([IO.File]::ReadAllText($note) -match 'TYPED BEFORE CLOSING')

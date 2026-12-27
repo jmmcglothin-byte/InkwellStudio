@@ -1,48 +1,26 @@
 {
   "name": "inkwell-studio",
   "productName": "Inkwell Studio",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "A desktop studio for making graphic novels from an Obsidian vault, with Claude and ChatGPT.",
   "author": "jmmcglothin-byte",
   "license": "UNLICENSED",
   "private": true,
   "main": "desktop/main.js",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/jmmcglothin-byte/InkwellStudio.git"
-  },
+  "repository": { "type": "git", "url": "https://github.com/jmmcglothin-byte/InkwellStudio.git" },
   "scripts": {
     "start": "electron .",
     "browser": "node server.js",
     "installer": "electron-builder --win nsis --x64 --publish never"
   },
-  "dependencies": {
-    "@mediabunny/aac-encoder": "1.66.8",
-    "@techstark/opencv-js": "5.0.0-release.1",
-    "electron-updater": "6.8.11",
-    "mediabunny": "1.66.8"
-  },
-  "devDependencies": {
-    "electron": "45.8.2",
-    "electron-builder": "26.18.0"
-  },
+  "dependencies": { "electron-updater": "6.8.11" },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
   "build": {
     "appId": "com.jmmcglothin.inkwellstudio",
     "productName": "Inkwell Studio",
-    "files": [
-      "server.js",
-      "plans.js",
-      "cover.js",
-      "desktop/**",
-      "public/**"
-    ],
-    "directories": {
-      "buildResources": "build"
-    },
-    "win": {
-      "target": "nsis",
-      "icon": "build/icon.ico"
-    },
+    "files": ["server.js", "plans.js", "cover.js", "desktop/**", "public/**"],
+    "directories": { "buildResources": "build" },
+    "win": { "target": "nsis", "icon": "build/icon.ico" },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
@@ -56,13 +34,6 @@
       "deleteAppDataOnUninstall": false,
       "artifactName": "Inkwell-Studio-Setup-${version}.${ext}"
     },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "jmmcglothin-byte",
-        "repo": "InkwellStudio",
-        "releaseType": "release"
-      }
-    ]
+    "publish": [{ "provider": "github", "owner": "jmmcglothin-byte", "repo": "InkwellStudio", "releaseType": "release" }]
   }
 }
