@@ -78,10 +78,25 @@ const Production = (() => {
 - YouTube description: two or three short sentences, then the series, season and episode.
 - TikTok caption: one or two short sentences that end with a question or a pull.
 - Hashtags: 3 to 5 for each, a mix of the genre and the series name.
-- Don't mention how the art was made.`]];
+- Don't mention how the art was made.`],
+    ['Plan the video', 'On the Video stage, when you press Build the video.', `- Follow the panel's brief, then the standard settings in the production rules.
+- Outline the subject carefully. Hair, hands and thin parts count. Shadows, reflections and light beams do not.
+- Something besides the camera must move for the whole shot, and it must be easy to see on a phone.
+- Choose effects that already belong in the art. Two or three strong ones beat six weak ones.
+- Keep captions off faces and off the thing the shot is about.
+- Keep the background sound going through every cut, and well under the voice.
+- If the art needs movement the library doesn't have, ask for it in the wish.`],
+    ['Check the video', 'After the app builds the video.', `- Look for cut-outs with missing pieces, halos or leftover background, edges showing, captions over a face or the main object, effects in the wrong place, and frames that are too dark or too bright.
+- Compare the start, middle and end. The camera should clearly move, and nothing should bend or tear.
+- Change only what is wrong, with the smallest change that fixes it.
+- Don't redesign a panel that already works.`],
+    ['Create an effect', 'When you ask for a new effect or transition.', `- Make it reusable: it should work on other panels with other settings, not only on this one.
+- Give it a plain name, and two to five settings an author would want to change.
+- Keep it subtle by default. It should look drawn into the art, not laid on top.
+- Only strengthen light that is already in the art, and never flash more than 3 times a second.`]];
   const told = t => Series.part(N.mine, t) || TASKS.find(x => x[0] === t)[2];
   const task = t => told(t) + (t === 'Always' && src('lessons') ? `\n- Before anything else, read "${base(src('lessons'))}". Check your work, and the work you review, against it so no mistake in it happens twice. If it disagrees with the rules, the rules win.` : '');
-  const STAGES = [['script', 'Script'], ['refs', 'References'], ['shots', 'Shot list'], ['images', 'Images'], ['briefs', 'Briefs'], ['voices', 'Voices'], ['transitions', 'Transitions'], ['handoff', 'Hand-off']];
+  const STAGES = [['script', 'Script'], ['refs', 'References'], ['shots', 'Shot list'], ['images', 'Images'], ['briefs', 'Briefs'], ['voices', 'Voices'], ['transitions', 'Transitions'], ['film', 'Video'], ['handoff', 'Finish']];
   const loaded = new Map(); let stale = false, looking = null;
   let list = [], ep = null, stage = 'script', cur = 0, N = {}, busy = new Map(), timer, saving = Promise.resolve(), size = '1152x2048', quality = 'high';
   const pad = n => String(n).padStart(2, '0'), id = () => `S${pad(ep.season)}E${pad(ep.number)}`, today = () => new Date().toLocaleDateString('en-CA');
@@ -110,7 +125,7 @@ const Production = (() => {
   const store = (e = ep, p = S.proj.id) => { if (e === ep) { clearTimeout(timer); timer = null; } const data = JSON.parse(JSON.stringify(e)); return saving = saving.catch(() => {}).then(() => api('episode', { p, ep: ref(e), data })); };
   const touch = () => { clearTimeout(timer); timer = setTimeout(() => store().catch(e => toast(e.message, true)), 400); };
   const flush = async () => { if (timer && ep) await store(); await saving; await planner.flush(); };
-  const close = () => { ep = null; looking = null; };
+  const close = () => { video.stop(); ep = null; looking = null; };
   // Long jobs stay tied to the episode they started in.
   const working = (key, fn) => async () => { if (busy.has(key)) return; const mine = ep, pid = S.proj.id; busy.set(key, ''); draw(); try { await fresh(); await fn(mine); } finally { busy.delete(key); await store(mine, pid); draw(); } };
   const progress = key => n => { busy.set(key, `${n.toLocaleString()} characters so far`); const el = document.getElementById('busy-' + key); if (el) el.textContent = 'Working. ' + busy.get(key); };
@@ -125,7 +140,7 @@ const Production = (() => {
   const area = (o, k, rows, extra) => h('textarea', { rows, value: o[k] || '', oninput: e => { o[k] = e.target.value; touch(); extra?.(); } });
   const input = (o, k, a) => h('input', { value: o[k] ?? '', oninput: e => { o[k] = e.target.value; touch(); }, ...a });
   const issues = (xs, ok) => xs.length ? h('div', { className: 'issues' }, h('b', {}, `${xs.length} thing${xs.length > 1 ? 's' : ''} to check`), h('ul', {}, xs.map(x => h('li', {}, x)))) : ok && h('p', { className: 'good' }, ok);
-  const done = { script: () => !!ep.script.trim(), refs: () => ep.refs.length > 0, shots: () => ep.panels.length > 0, images: () => ep.panels.length && ep.panels.every(p => p.full && p.bg && (!p.front || p.nofg)), briefs: () => ep.panels.length && ep.panels.every(p => p.briefOk), voices: () => ep.panels.length && ep.panels.every(p => !p.narration || p.pick), transitions: () => !!ep.transOk, handoff: () => !!ep.final };
+  const done = { script: () => !!ep.script.trim(), refs: () => ep.refs.length > 0, shots: () => ep.panels.length > 0, images: () => ep.panels.length && ep.panels.every(p => p.full && p.bg && (!p.front || p.nofg)), briefs: () => ep.panels.length && ep.panels.every(p => p.briefOk), voices: () => ep.panels.length && ep.panels.every(p => !p.narration || p.pick), transitions: () => !!ep.transOk, film: () => !!(ep.cut?.saved || ep.final), handoff: () => !!ep.final };
 
   /* ---------- episode list ---------- */
   // A still from the final video. Clicking it plays the video here.
@@ -203,7 +218,7 @@ const Production = (() => {
       list.map(e => h('div', { className: 'proj' }, preview(e), h('div', { className: 'grow' }, h('h2', {}, `Episode ${pad(e.number)}: ${e.title}`), h('div', { className: e.status === 'approved' ? 'good' : 'soft' }, `Season ${e.season}, ${e.status || 'not started'}`), e.status !== 'approved' && e.panels?.all > 0 && h('div', { className: 'mini' }, h('div', { className: 'soft' }, `${e.panels.done} of ${e.panels.all} panels finished`), h('div', { className: 'meter' }, h('i', { style: `width:${e.panels.done / e.panels.all * 100}%` })))), e.app ? btn('Open', async () => { const key = S.proj.id + e.id; if (!loaded.has(key)) loaded.set(key, await api('episode', null, { p: S.proj.id, ep: e.id })); ep = loaded.get(key); cur = 0; stage = (STAGES.find(([k]) => !done[k]()) || STAGES[STAGES.length - 1])[0]; render(); }, { className: 'main' }) : e.plan && btn('Open plan note', () => openNote(e.plan)))));
   }
   function episode() {
-    const body = { script, refs: references, shots, images, briefs, voices, transitions, handoff }[stage]();
+    const body = { script, refs: references, shots, images, briefs, voices, transitions, film: () => video.view(ep), handoff }[stage]();
     return h('div', {}, h('div', { className: 'row' }, btn('All episodes', () => go('episodes')), h('h1', { className: 'grow' }, `Episode ${pad(ep.number)}: ${ep.title}`)),
       h('ol', { className: 'stages' }, STAGES.map(([k, t]) => h('li', {}, btn(t, () => { stage = k; render(); }, { 'aria-current': k === stage, className: done[k]() ? 'done' : '' })))), panelTrack(), body);
   }
@@ -630,14 +645,14 @@ const Production = (() => {
 
   /* ---------- 7. hand-off ---------- */
   function handoff() {
-    const left = STAGES.slice(2, 7).filter(([k]) => !done[k]()).map(x => x[1].toLowerCase()), say = `Follow the Panel Production Rules. Build Season ${ep.season}, Episode ${ep.number}, "${ep.title}", from the files in the For Claude folder. Start with 00 Read first.md.`, box = { t: '' };
+    const left = STAGES.slice(2, 8).filter(([k]) => !done[k]()).map(x => x[1].toLowerCase()), say = `Follow the Panel Production Rules. Build Season ${ep.season}, Episode ${ep.number}, "${ep.title}", from the files in the For Claude folder. Start with 00 Read first.md.`, box = { t: '' };
     const pack = async () => {
       const texts = {}, copies = []; for (const p of ep.panels) { const n = pad(p.n); if (p.brief) texts[`${n}_brief.md`] = p.brief; for (const x of ['full', 'bg', 'nofg']) if (p[x] && (x !== 'nofg' || p.front)) copies.push({ path: p[x], as: p[x].split('/').pop() }); if (p.pick) copies.push({ path: p.pick, as: `${n}_voice.mp3` }); }
       if (ep.trans) texts['Transition Plan.md'] = ep.trans;
       texts['00 Read first.md'] = `# ${S.proj.name}, Season ${ep.season}, Episode ${ep.number}: ${ep.title}\n\nThe Obsidian vault is the only source for rules, prompts and lessons: ${S.proj.vault}\n\nThe rule files in this folder are copies made on ${today()}. If you can open the vault, read the notes there instead. If you can’t, check with the author that nothing has changed since that date.\n\n| Panel | Title | Length | Images | Voice | Narration |\n|---|---|---|---|---|---|\n${ep.panels.map(p => `| ${pad(p.n)} | ${p.title.replace(/\|/g, '/')} | ${p.len || 5} s | ${['full', 'bg', 'nofg'].filter(x => p[x] && (x !== 'nofg' || p.front)).join(', ')} | ${p.pick ? pad(p.n) + '_voice.mp3, picked by the author' : p.narration ? 'MISSING' : 'none'} | ${(p.narration || 'none').replace(/\|/g, '/').replace(/\n/g, ' ')} |`).join('\n')}\n\nNot finished: ${left.join(', ') || 'nothing'}\n`;
       const r = await api('handoff', { p: S.proj.id, ep: id(), texts, copies }); ep.folder = r.folder; await store(); draw(); toast('Hand-off folder ready');
     };
-    return h('div', { className: 'stack wide' }, h('p', {}, 'This gathers the approved images, briefs, voice takes, transition plan and your rules in one folder. Claude builds the video from it in a Claude chat, as with Episode 01.'), left.length > 0 && issues(left.map(x => `Not finished: ${x}`)),
+    return h('div', { className: 'stack wide' }, h('p', {}, ep.cut?.saved ? 'The video is made. Finalizing records the new story facts and starts the next episode.' : 'The Video stage builds the episode for you. If you would rather have a Claude chat build it, this gathers everything in one folder.'), left.length > 0 && issues(left.map(x => `Not finished: ${x}`)),
       h('div', {}, btn(ep.folder ? 'Update hand-off folder' : 'Create hand-off folder', pack, { className: 'main', disabled: !ep.panels.length })), ep.folder && [h('p', { style: 'overflow-wrap:anywhere' }, 'Folder: ', h('b', {}, ep.folder)), field('Say this in the Claude chat', h('textarea', { rows: 3, readonly: true, value: say })), h('div', {}, btn('Copy message', async () => { await navigator.clipboard.writeText(say); toast('Copied'); }))],
       h('h2', {}, ep.final ? 'This episode is final' : 'When the finished video is approved'), !ep.final && h('p', {}, 'Claude drafts the new story facts and the ending for you to check. Then the next episode starts with the master prompt already filled in.'), wait('final'), ep.final && h('p', { className: ep.video ? 'good' : 'soft' }, ep.video ? `Finished video saved as ${ep.video}` : 'The finished video isn’t in the Finalized folder yet.'),
       h('div', { className: 'row' }, ep.final ? [btn('Open all episodes', () => go('episodes'), { className: 'main' }), btn(ep.video ? 'Replace the finished video' : 'Add the finished video', () => videoForm(ep))] : btn('Finalize episode', async () => { if (left.length && !await confirmBox('Finalize with stages unfinished?', `Not finished: ${left.join(', ')}.`, 'Finalize anyway')) return; await finalize(); }, { className: 'main', disabled: busy.has('final') || !ep.panels.length })),
@@ -680,6 +695,7 @@ const Production = (() => {
   }
   const obsidian = path => 'obsidian://open?path=' + encodeURIComponent(S.proj.vault.replace(/[\\/]$/, '') + (S.proj.vault.includes('\\') ? '\\' + path.replace(/\//g, '\\') : '/' + path));
   const titleOf = k => k.startsWith('gpt') ? `ChatGPT prompt ${k[3]}` : k === 'rules' ? 'Panel Production Rules' : `Claude ${TASKS[+k.slice(2)][0]}`;
+  const video = VideoStage({ pad, busy, media, small, info, store, touch, ref, today, tag, src, task, claudeJson, job2, wait, autoCover, draw: () => draw(), reload: () => load(), need: (t, to) => need(false, t, to) });
   const planner = SeriesPlan({ pad, clean, busy, draw: () => draw(), note, put, claudeJson, task, story, today, tag, src, fresh, MASTER, get N() { return N; }, get list() { return list; } });
-  return { titleOf, paintCover, sources, src, plan: planner, running: () => busy.size, rules, always: () => task('Always'), load, view, flush, close, align, core: CORE };
+  return { video, get ep() { return ep; }, titleOf, paintCover, sources, src, plan: planner, running: () => busy.size, rules, always: () => task('Always'), load, view, flush, close, align, core: CORE };
 })();

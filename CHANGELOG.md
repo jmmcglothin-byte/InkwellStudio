@@ -1,5 +1,14 @@
 # Changes
 
+## 1.2.0
+
+- The app now builds the finished video. The new Video stage plans the camera, effects, captions, sound and cuts with Claude, draws them on your graphics card, and checks still frames before you watch.
+- Automatic cut-outs from the background picture, with a brush to touch up any edge.
+- Captions in the approved hand-drawn style, timed to the recording you picked.
+- A library of 27 effects and transitions and 26 sounds. Create new ones in the app. Approved ones are saved in the vault for every later episode and project.
+- Ask Claude for a change in plain words, or adjust any panel with sliders.
+- Approving the video makes the MP4 with its cover and files it in Finalized.
+
 ## 1.1.0
 
 - Faster reviews: approving a panel opens the next one waiting. A approves, F starts a fix, and the arrow keys move between panels.

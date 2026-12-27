@@ -451,6 +451,13 @@ async function receiveVideo(q, req) {
   const p = project(q.p), e = episodeOf(q), ext = path.extname(String(q.name || '')).toLowerCase(); if (!VIDEO.includes(ext)) throw new Oops('Choose an MP4, MOV, M4V or WebM video.');
   const tmp = videoTemp(p, e), size = +req.headers['content-length']; try { await require('stream/promises').pipeline(req, fs.createWriteStream(tmp, { flags: 'wx' })); const got = fs.statSync(tmp).size; if (!got || got !== size) throw new Oops("The video didn't arrive completely. Try again."); return placeVideo(p, e, tmp, ext); } catch (x) { dropTemp(tmp); throw x; }
 }
+// Working files of the video builder, such as a touched-up cut-out or the version without captions. They stay in the media folder.
+async function keepFile(q, req) {
+  const p = project(q.p); if (!EPDIR.test(q.ep || '') || !/^[\w][\w .-]{0,80}\.(png|mp4)$/.test(q.name || '')) throw new Oops('Bad file name.'); const rel = `${q.ep}/Video/${q.name}`, full = inMedia(p, rel, ['.png', '.mp4']); fs.mkdirSync(path.dirname(full), { recursive: true });
+  const tmp = `${full}.${process.pid}-${Date.now()}.tmp`, size = +req.headers['content-length']; try { await require('stream/promises').pipeline(req, fs.createWriteStream(tmp, { flags: 'wx' })); const got = fs.statSync(tmp).size; if (!got || got !== size) throw new Oops("The file didn't arrive completely. Try again."); fs.renameSync(tmp, full); return { path: rel }; } catch (x) { dropTemp(tmp); throw x; }
+}
+// Sounds the author adds to the vault, found by file name.
+function soundFiles(b) { const p = project(b.p), dir = '06 Production/Sounds'; try { return { sounds: fs.readdirSync(inVault(p, dir)).filter(f => /\.(mp3|wav|m4a|ogg)$/i.test(f)).map(f => ({ name: f.replace(/\.\w+$/, ''), path: `${dir}/${f}` })) }; } catch { return { sounds: [] }; } }
 function handOff(b) {
   const p = project(b.p), dir = epDir(b), out = `${dir}/For Claude`; const put = (name, data) => { const f = inMedia(p, `${out}/${name}`); fs.mkdirSync(path.dirname(f), { recursive: true }); writeSafe(f, data); };
   for (const [name, text] of Object.entries(b.texts || {})) { if (!/^[\w .()-]+\.md$/.test(name)) throw new Oops('Bad file name.'); put(name, text); }
@@ -537,6 +544,7 @@ const api = {
   'GET finished': q => ({ panels: finishedPanels(project(q.p)) }), 'POST past': addPast,
   'GET videos': videosFor, 'POST filevideo': fileVideo, 'POST cover': saveCover,
   'POST newseries': newSeries, 'POST setup': setUp, 'POST sources': saveSources,
+  'GET sounds': soundFiles,
   'GET series': q => { try { return JSON.parse(fs.readFileSync(inMedia(project(q.p), 'series.json'), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return {}; throw e; } },
   'POST series': b => { const p = project(b.p); writeSafe(inMedia(p, 'series.json'), JSON.stringify(b.data, null, 1)); backupSoon(p); return {}; },
   'GET episodes': q => ({ episodes: listEpisodes(project(q.p)) }),
@@ -550,7 +558,10 @@ const api = {
   'GET thread': q => { try { return JSON.parse(fs.readFileSync(threadFile(project(q.p)), 'utf8')); } catch (e) { if (e instanceof Oops) throw e; return { messages: [] }; } },
   'POST thread': b => { const f = threadFile(project(b.p)); if (b.archive && fs.existsSync(f)) fs.renameSync(f, f.replace('.json', `-${Date.now()}.json`)); else writeSafe(f, JSON.stringify({ messages: b.messages }), 0o600); backupSoon(project(b.p)); return {}; }
 };
-const STATIC = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/pages.js': ['pages.js', 'text/javascript'], '/series.js': ['series.js', 'text/javascript'], '/production.js': ['production.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/fonts/title.woff2': ['fonts/title.woff2', 'font/woff2'], '/fonts/label.woff2': ['fonts/label.woff2', 'font/woff2'], '/fonts/ui.woff2': ['fonts/ui.woff2', 'font/woff2'], '/fonts/display.woff2': ['fonts/display.woff2', 'font/woff2'], '/fonts/script.woff2': ['fonts/script.woff2', 'font/woff2'], '/icon.png': ['icon.png', 'image/png'] };
+const LIB = (name, file) => path.join(__dirname, 'node_modules', name, file);
+const STATIC = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/pages.js': ['pages.js', 'text/javascript'], '/series.js': ['series.js', 'text/javascript'], '/production.js': ['production.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/fonts/title.woff2': ['fonts/title.woff2', 'font/woff2'], '/fonts/label.woff2': ['fonts/label.woff2', 'font/woff2'], '/fonts/ui.woff2': ['fonts/ui.woff2', 'font/woff2'], '/fonts/display.woff2': ['fonts/display.woff2', 'font/woff2'], '/fonts/script.woff2': ['fonts/script.woff2', 'font/woff2'], '/icon.png': ['icon.png', 'image/png'],
+  '/engine.js': ['engine.js', 'text/javascript'], '/effects.js': ['effects.js', 'text/javascript'], '/show.js': ['show.js', 'text/javascript'], '/sound.js': ['sound.js', 'text/javascript'], '/video.js': ['video.js', 'text/javascript'], '/cutout.js': ['cutout.js', 'text/javascript'], '/fonts/marker.woff2': ['fonts/marker.woff2', 'font/woff2'],
+  '/lib/opencv.js': [LIB('@techstark/opencv-js', 'dist/opencv.js'), 'text/javascript'], '/lib/mediabunny.js': [LIB('mediabunny', 'dist/bundles/mediabunny.min.cjs'), 'text/javascript'], '/lib/aac.js': [LIB('@mediabunny/aac-encoder', 'dist/bundles/mediabunny-aac-encoder.min.js'), 'text/javascript'], '/lib/aac-worker.js': [LIB('@mediabunny/aac-encoder', 'dist/bundles/mediabunny-aac-encoder.worker.js'), 'text/javascript'] };
 function body(req) {
   return new Promise((ok, no) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > 90e6) { no(new Oops('That file is too large. The limit is about 60 MB.', 413)); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch { no(new Oops('Bad request.')); } }); req.on('error', no); });
 }
@@ -562,14 +573,14 @@ const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://localhost'), q = Object.fromEntries(u.searchParams), site = req.headers['sec-fetch-site'];
     if (STATIC[u.pathname] && req.method === 'GET') {
       const [f, t] = STATIC[u.pathname];
-      res.writeHead(200, { 'content-type': /^(font|image)/.test(t) ? t : t + '; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" });
-      return res.end(fs.readFileSync(path.join(__dirname, 'public', f)));
+      res.writeHead(200, { 'content-type': /^(font|image)/.test(t) ? t : t + '; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'content-security-policy': `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${u.pathname === '/cutout.js' ? " 'unsafe-eval'" : ''}; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'` }); // only the cut-out worker, which never sees the page, may build code for its image library
+      return res.end(fs.readFileSync(path.isAbsolute(f) ? f : path.join(__dirname, 'public', f)));
     }
     if (!u.pathname.startsWith('/api/')) return reply(404, { error: 'Not found.' });
     if (site && site !== 'same-origin') return reply(403, { error: 'Not allowed.' });
     const name = u.pathname.slice(5);
     if (name === 'image') {
-      const f = (q.root === 'media' ? inMedia : inVault)(project(q.p), q.path, [...Object.keys(LOGO), '.mp3']);
+      const f = (q.root === 'media' ? inMedia : inVault)(project(q.p), q.path, [...Object.keys(LOGO), '.mp3', '.wav', '.m4a', '.ogg']);
       if (!fs.existsSync(f)) return reply(404, { error: 'Image not found.' });
       const data = fs.readFileSync(f), head = { 'content-type': LOGO[path.extname(f).toLowerCase()] || 'audio/mpeg', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox", 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes' };
       const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || ''); // audio players ask for parts, to seek and to read the length
@@ -588,6 +599,7 @@ const server = http.createServer(async (req, res) => {
     if (req.headers['x-studio'] !== '1') return reply(403, { error: 'Not allowed.' });
     // Held open for as long as the page is. When it closes, that page's unsaved edits go to the vault.
     if (name === 'alive') { const id = String(q.page || ''); res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); res.write('.'); pages.set(id, (pages.get(id) || 0) + 1); const beat = setInterval(() => res.write('.'), 20000); res.on('close', () => { clearInterval(beat); pages.set(id, pages.get(id) - 1); setTimeout(() => { if (pages.get(id) > 0 || leaving) return; pages.delete(id); try { const r = commit(id); if (r.saved.length) console.log(`Saved to the vault: ${r.saved.join(', ')}`); for (const x of r.problems) console.error(`Not saved yet: ${x}`); for (const t of [...backupTimers.keys()]) { const p = config.projects.find(y => y.id === t); clearTimeout(backupTimers.get(t)); backupTimers.delete(t); if (p) backupProject(p); } } catch (e) { console.error(e.message); } }, 1500); }); return; }
+    if (name === 'keep' && req.method === 'POST') return reply(200, await keepFile(q, req));
     if (name === 'videofile' && req.method === 'POST') return reply(200, await receiveVideo(q, req));
     const b = req.method === 'POST' ? await body(req) : q;
     if (name === 'chat' && req.method === 'POST') return await chat(b, req, res);

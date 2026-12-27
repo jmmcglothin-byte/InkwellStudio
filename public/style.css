@@ -2,6 +2,7 @@
 @font-face{font-family:UI;src:url(/fonts/ui.woff2);font-weight:100 900;font-display:block}
 @font-face{font-family:Display;src:url(/fonts/display.woff2);font-display:block}
 @font-face{font-family:Script;src:url(/fonts/script.woff2);font-display:block}
+@font-face{font-family:Marker;src:url(/fonts/marker.woff2);font-display:block}
 :root{color-scheme:dark;--ink:#04081a;--bay:#070d22;--well:#0c142e;--raise:#121c3c;--line:#1d294c;--edge:#32416c;--bone:#fbeee0;--text:#dfe3f0;--mute:#97a3c4;--cyan:#67efff;--cyan2:#a5f6ff;--red:#e62b47;--rose:#ff8b9a;--mint:#7fe3b5;--amber:#ffc46b;
 --display:Display,Georgia,serif;--ui:UI,"Segoe UI",system-ui,sans-serif;--script:Script,"Courier New",monospace;--r:10px;--shade:0 18px 50px #0009}
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}html,body{height:100%;margin:0}body{background:var(--ink);color:var(--text);font:15px/1.55 var(--ui);-webkit-font-smoothing:antialiased;overflow:hidden}
@@ -118,3 +119,6 @@ dialog{background:var(--well);color:var(--text);border:1px solid var(--edge);bor
 kbd{font:600 12px/1 var(--ui);background:var(--raise);border:1px solid var(--edge);border-bottom-width:2px;border-radius:5px;padding:2px 6px;color:var(--bone)}.keys button{padding:5px 12px;font-size:13.5px}
 .lesson,.match{border-top:1px solid var(--line);padding-top:18px}.lesson{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px}.lesson>.row{grid-column:1/-1}.match{display:grid;grid-template-columns:auto minmax(0,1fr);gap:26px}.pair2{display:flex;gap:12px}.pair2 figure{margin:0;display:grid;gap:6px}.pair2 img{height:260px;aspect-ratio:9/16;object-fit:cover;border-radius:8px;display:block;background:#000}.stack.tight{gap:8px}
 @media(max-width:860px){.lesson,.match{grid-template-columns:minmax(0,1fr)}}
+.cutroom{display:grid;grid-template-columns:minmax(250px,324px) minmax(0,1fr);gap:36px;align-items:start}.film-canvas{width:100%;height:auto;aspect-ratio:9/16;display:block;background:#000;border-radius:12px}.fx{border-top:1px solid var(--line);padding-top:12px}.fx:first-child{border-top:0;padding-top:0}.cutreel button.on:not([aria-pressed=true]) .frame{border-color:var(--cyan)}
+.paint{display:block;border-radius:10px;cursor:crosshair;touch-action:none;max-width:100%;background:#000}.trial{display:block;width:324px;height:576px;border-radius:10px;background:#000}dialog:has(.paint),dialog:has(.trial){width:min(900px,96vw)}
+@media(max-width:1180px){.cutroom{grid-template-columns:minmax(0,1fr)}.film-canvas{max-width:372px}}
