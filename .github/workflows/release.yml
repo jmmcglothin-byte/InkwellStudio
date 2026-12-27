@@ -21,6 +21,7 @@ jobs:
         run: npx electron-builder --win nsis --x64 --publish never
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
       - name: Build an older version to update from
+        shell: bash
         run: npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=0.0.1 -c.directories.output=dist-old
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
       - name: Install, update, close and uninstall
