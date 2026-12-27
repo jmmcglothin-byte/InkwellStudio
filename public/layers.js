@@ -1,7 +1,7 @@
 /* Four-layer panels. ChatGPT draws each nearer layer alone on one flat color. Here that color is taken away, the layer is lined up
-   with the finished art, and every part that can be seen in the finished art gets its exact pixels from it. Nothing is ever bent. */
+   with the finished art, and every part that can be seen in the finished art gets its exact pixels from it. The camera then moves past them. */
 window.Layers = (() => {
-  const KINDS = ['far', 'mid', 'subject', 'front'], NAMES = { far: 'Far background', mid: 'Middle', subject: 'Main subject', front: 'Front object' }, DEPTH = { far: .12, mid: .4, subject: .72, front: 1.2 };
+  const KINDS = ['far', 'mid', 'subject', 'front'], NAMES = { far: 'Far background', mid: 'Middle', subject: 'Main subject', front: 'Front object' };
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, open = async src => { const im = new Image(); im.src = src; await im.decode(); return im; };
   const pixels = (im, w, h, t) => { const c = canvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; if (t) g.setTransform(t.s, 0, 0, t.s, w / 2 * (1 - t.s) + t.x, h / 2 * (1 - t.s) + t.y); g.drawImage(im, 0, 0, w, h); return g.getImageData(0, 0, w, h); };
   const hex = k => [1, 3, 5].map(i => parseInt(k.slice(i, i + 2), 16)), far = (d, i, k) => Math.hypot(d[i] - k[0], d[i + 1] - k[1], d[i + 2] - k[2]);
@@ -41,9 +41,31 @@ window.Layers = (() => {
   }
   // All layers on top of each other must give the finished art back.
   async function stack(fullSrc, srcs) { const full = await open(fullSrc), w = full.naturalWidth, h = full.naturalHeight, c = canvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); for (const s of srcs) g.drawImage(await open(s), 0, 0, w, h); const a = pixels(full, 270, 480).data, b = pixels(c, 270, 480).data; let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 66) n++; return { canvas: c, off: n / (a.length / 4) }; }
-  // Each layer only slides and grows, at its own speed. This is what the final video does with them too.
-  function draw(g, w, h, layers, u, push = 9, drift = 5) { const e = u * u * (3 - 2 * u); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = 'high'; for (const l of layers) { const d = DEPTH[l.kind], s = 1.03 + push / 100 * d * e, x = w * drift / 100 * d * (e - .5); g.setTransform(s, 0, 0, s, w / 2 * (1 - s) + x, h * .46 * (1 - s)); g.drawImage(l.im, 0, 0, w, h); } }
-  function motion(list) { const w = 540, h = 960, c = canvas(w, h), g = c.getContext('2d'); c.className = 'huge'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'The layers moving'); let on = false, amount = 1; Promise.all(list.map(async l => ({ kind: l.kind, im: await open(l.src) }))).then(ls => { on = true; const t0 = performance.now(), loop = () => { if (!c.isConnected && performance.now() - t0 > 1500) return; const t = (performance.now() - t0) / 1000 % 10, u = t < 5 ? t / 5 : 2 - t / 5; draw(g, w, h, ls, u, 9 * amount, 5 * amount); requestAnimationFrame(loop); }; loop(); }).catch(() => {}); return { canvas: c, set: v => amount = v }; }
+  /* The camera. It pushes in and drifts sideways past a still scene. The ground comes nearer toward the bottom of the picture, and anything
+     standing on it moves exactly as much as the spot it touches, so nothing slides over the ground. `scene.ground` is how far down the
+     picture the ground begins (0 if there is none) and `scene.on` names the layers that stand on it. */
+  const FAR = .03, BACK = .17, NEAR = .95, CX = .5, CY = .58, deep = (y, g) => g > 0 && g < 1 ? BACK + (NEAR - BACK) * Math.min(1, Math.max(0, (y - g) / (1 - g))) : .3;
+  // Where an object rests: the lower outline under its middle, such as the line between two wheels.
+  function rest(im) {
+    const w = 144, h = 256, d = pixels(im, w, h).data, low = []; let sum = 0, m = 0; for (let x = 0; x < w; x++) { let b = -1, c = 0; for (let y = 0; y < h; y++) if (d[(y * w + x) * 4 + 3] > 128) { b = y; c++; } if (b >= 0) { low.push([x, b + 1]); sum += x * c; m += c; } } if (!low.length) return null;
+    const hull = []; for (const p of low) { while (hull.length > 1) { const a = hull[hull.length - 2], b = hull[hull.length - 1]; if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0) hull.pop(); else break; } hull.push(p); }
+    // From there it goes on to the other places it touches, such as the far wheels, but not up its sides.
+    const mid = sum / m; let k = 0; while (k < hull.length - 2 && hull[k + 1][0] < mid) k++; let a = k, b = Math.min(hull.length - 1, k + 1); const gentle = (p, q) => Math.abs(q[1] - p[1]) <= .45 * (q[0] - p[0]); while (a > 0 && gentle(hull[a - 1], hull[a])) a--; while (b < hull.length - 1 && gentle(hull[b], hull[b + 1])) b++;
+    return hull.slice(a, b + 1).map(([x, y]) => [x / w, y / h]);
+  }
+  const depthAt = (l, x, y, sc) => { if (l.kind === 'far') return FAR; if (l.kind === 'mid') return deep(y, sc.ground); if (l.rest && sc.ground > 0 && (sc.on || []).includes(l.kind)) { const r = l.rest; let i = 0; while (i < r.length - 2 && x > r[i + 1][0]) i++; const p = r[i], q = r[i + 1] || p, t = q[0] > p[0] ? Math.min(1, Math.max(0, (x - p[0]) / (q[0] - p[0]))) : 0; return deep(p[1] + (q[1] - p[1]) * t, sc.ground); } return l.kind === 'front' ? .8 : .55; };
+  function draw(g, w, h, layers, u, scene = {}, amount = 1) {
+    const e = .65 * u + .35 * u * u * (3 - 2 * u), main = layers.find(l => l.kind === 'subject') || layers[layers.length - 1], md = main.rest ? depthAt(main, (main.rest[0][0] + main.rest[main.rest.length - 1][0]) / 2, 1, scene) : .55, Z = (1 - 1 / (1 + .07 * amount)) / Math.max(.3, md) * e, T = .0317 * w * amount * e, cx = CX * w, cy = CY * h;
+    const S = d => 1 / (1 - Z * d), X = (x, d) => cx + (x - cx) * S(d) - T * d, Y = (y, d) => cy + (y - cy) * S(d); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = 'high';
+    for (const l of layers) {
+      const iw = l.im.naturalWidth || l.im.width, ih = l.im.naturalHeight || l.im.height, part = (x0, y0, x1, y1, a, b, c, d) => g.drawImage(l.im, x0 / w * iw, y0 / h * ih, (x1 - x0) / w * iw, (y1 - y0) / h * ih, a, b, c - a, d - b);
+      if (l.kind === 'mid' && scene.ground > 0 && scene.ground < 1) { const y0 = scene.ground * h, n = 160, st = (h - y0) / n; part(0, 0, w, y0, X(0, BACK), Y(0, BACK), X(w, BACK), Y(y0, BACK)); for (let i = 0; i < n; i++) { const a = y0 + i * st, b = a + st, over = Math.min(h, b + 1), D = v => deep(v / h, scene.ground), m = D((a + b) / 2); part(0, a, w, over, X(0, m), Y(a, D(a)), X(w, m), Y(b, D(b)) + (over - b) * S(m)); } continue; }
+      const r = l.rest, dx = x => depthAt(l, x / w, 1, scene); if (r && r.length > 1 && r.some(z => Math.abs(dx(z[0] * w) - dx(r[0][0] * w)) > .002)) { const a = r[0][0] * w, b = r[r.length - 1][0] * w, n = 90, cuts = [0, ...Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n), w]; for (let i = 0; i < cuts.length - 1; i++) { const p = cuts[i], q = cuts[i + 1]; if (q - p < .01) continue; const over = Math.min(w, q + 1), m = dx((p + q) / 2); part(p, 0, over, h, X(p, dx(p)), Y(0, m), X(q, dx(q)) + (over - q) * S(m), Y(h, m)); } continue; }
+      const d = dx(w / 2); part(0, 0, w, h, X(0, d), Y(0, d), X(w, d), Y(h, d));
+    }
+  }
+  const ready = async list => Promise.all(list.map(async l => { const im = await open(l.src); return { kind: l.kind, im, rest: l.kind === 'subject' || l.kind === 'front' ? rest(im) : null }; }));
+  function motion(list, scene) { const w = 540, h = 960, c = canvas(w, h), g = c.getContext('2d'); c.className = 'huge'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'The layers moving'); let amount = 1; ready(list).then(ls => { const t0 = performance.now(), loop = () => { if (!c.isConnected && performance.now() - t0 > 1500) return; const t = (performance.now() - t0) / 1000 % 10, u = t < 5 ? t / 5 : 2 - t / 5; draw(g, w, h, ls, u, scene, amount); requestAnimationFrame(loop); }; loop(); }).catch(() => {}); return { canvas: c, set: v => amount = v }; }
   const board = async (srcs, w = 360) => { const h = Math.round(w * 16 / 9), c = canvas(w * srcs.length, h), g = c.getContext('2d'); for (let y = 0; y < h; y += 16) for (let x = 0; x < c.width; x += 16) { g.fillStyle = (x + y) / 16 % 2 ? '#bbb' : '#eee'; g.fillRect(x, y, 16, 16); } for (const [i, s] of srcs.entries()) g.drawImage(await open(s), i * w, 0, w, h); return c.toDataURL('image/jpeg', .88); };
-  return { KINDS, NAMES, DEPTH, cut, stack, draw, motion, board, open };
+  return { KINDS, NAMES, cut, stack, draw, ready, motion, board, open };
 })();

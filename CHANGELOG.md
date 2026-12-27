@@ -1,5 +1,11 @@
 # Changes
 
+## 1.5.0
+
+- Four-layer panels now move with the ground. The road gets nearer toward the bottom of the picture, and anything standing on it moves exactly as much as the spot it touches, so nothing slides.
+- Four layers are meant for outdoor shots with moving sky or water. The shot list marks those shots, and the panel says when four layers suit it. The usual layers stay the standard everywhere else.
+- Every hand-off folder explains the approved camera method, and includes the Parallax Method folder from the vault if there is one.
+
 ## 1.4.0
 
 - New, for one panel at a time: use up to four separate layers. ChatGPT draws the far background, the middle, the main subject and a front object as their own pictures, so they can slide past each other for real depth.

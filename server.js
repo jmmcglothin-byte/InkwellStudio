@@ -456,6 +456,8 @@ function handOff(b) {
   for (const [name, text] of Object.entries(b.texts || {})) { if (!/^[\w .()-]+\.md$/.test(name)) throw new Oops('Bad file name.'); put(name, text); }
   for (const c of b.copies || []) { if (!/^[\w .-]+\.(png|jpe?g|webp|mp3)$/.test(c.as)) throw new Oops('Bad file name.'); const f = inMedia(p, c.path); if (!c.path.startsWith(dir + '/') || !fs.existsSync(f)) throw new Oops(`${c.as} is missing from the media folder.`); put(c.as, fs.readFileSync(f)); }
   for (const n of [p.sources?.rules || RULES, p.sources?.lessons || '06 Production/Lessons Learned.md', p.sources?.plan, MASTER, '06 Production/Workflows/Parallax Production Baseline.md', '06 Production/Subtitles.md', '06 Production/Voices/Voice Cast.md', '06 Production/Claude Instructions.md']) { if (!n) continue; const f = inVault(p, n); if (fs.existsSync(f)) put(path.basename(n), fs.readFileSync(f)); }
+  // A working example of the camera method, kept in the vault by the author.
+  const example = '06 Production/Parallax Method'; let ex = []; try { ex = fs.readdirSync(inVault(p, example), { withFileTypes: true }).filter(x => x.isFile() && !x.name.startsWith('.')).map(x => x.name); } catch {} for (const n of ex.slice(0, 40)) { const f = inVault(p, `${example}/${n}`); if (fs.statSync(f).size < 3e7) put(`Parallax Method/${n}`, fs.readFileSync(f)); }
   return { folder: path.join(p.media, dir, 'For Claude') };
 }
 
