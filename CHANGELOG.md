@@ -1,5 +1,13 @@
 # Changes
 
+## 1.4.0
+
+- New, for one panel at a time: use up to four separate layers. ChatGPT draws the far background, the middle, the main subject and a front object as their own pictures, so they can slide past each other for real depth.
+- The app cuts each layer out, lines it up with the finished art and checks that the stack matches it. A layer that isn't usable is drawn again.
+- You see the layers moving before you approve them, and can redo one layer on its own.
+- The hand-off folder includes every layer and tells Claude to only slide and scale them, never bend them.
+- Each extra layer is one more ChatGPT picture, so a four-layer panel takes longer and uses more of your ChatGPT limit.
+
 ## 1.3.0
 
 - The video builder is gone. Its motion and sound weren't good enough, so a Claude chat makes the final video again, from the hand-off folder.

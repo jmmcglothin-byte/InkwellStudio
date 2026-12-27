@@ -313,7 +313,7 @@ const epDir = b => { if (!EPDIR.test(b.ep || '')) throw new Oops('That episode i
 function freshFile(p, stem, ext) {
   for (let v = 1; ; v++) { const rel = `${stem}_v${v}${ext}`, full = inMedia(p, rel); if (!fs.existsSync(full)) { fs.mkdirSync(path.dirname(full), { recursive: true }); return { rel, full }; } }
 }
-const KIND = /^(\d{2}_(full|bg|nofg)|ref_[a-z0-9-]{1,60})$/;
+const KIND = /^(\d{2}_(full|bg|nofg|far|mid|subject|front|midkey|subjectkey|frontkey)|ref_[a-z0-9-]{1,60})$/;
 const pictureAt = (p, r) => (r.root === 'media' ? inMedia : inVault)(p, r.path, ['.png', '.jpg', '.jpeg', '.webp']);
 async function makePicture(b) {
   const p = project(b.p), dir = epDir(b); if (!KIND.test(b.name || '')) throw new Oops('Bad picture name.');
@@ -543,14 +543,14 @@ const api = {
   'GET episode': q => {
     const p = project(q.p), d = epDir(q), j = JSON.parse(fs.readFileSync(inMedia(p, `${d}/episode.json`), 'utf8')), drafts = inMedia(p, `${d}/Drafts`);
     // Pictures that finished after the window closed are paid for, so put them back on their panel.
-    if (fs.existsSync(drafts)) for (const f of fs.readdirSync(drafts).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) { const m = /^(\d{2})_(full|bg|nofg)_v\d+\./.exec(f), x = m && (j.panels || []).find(y => y.n === +m[1]), rel = `${d}/Drafts/${f}`; if (x && !x.drafts[m[2]].includes(rel)) x.drafts[m[2]].push(rel); const g = /^ref_(.+)_v\d+\./.exec(f), y = g && (j.refArt || []).find(z => z.slug === g[1]); if (y && !y.drafts.includes(rel)) y.drafts.push(rel); }
+    if (fs.existsSync(drafts)) for (const f of fs.readdirSync(drafts).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) { const m = /^(\d{2})_(full|bg|nofg|far|midkey|subjectkey|frontkey)_v\d+\./.exec(f), x = m && (j.panels || []).find(y => y.n === +m[1]), rel = `${d}/Drafts/${f}`; if (x && !(x.drafts[m[2]] ||= []).includes(rel)) x.drafts[m[2]].push(rel); const g = /^ref_(.+)_v\d+\./.exec(f), y = g && (j.refArt || []).find(z => z.slug === g[1]); if (y && !y.drafts.includes(rel)) y.drafts.push(rel); }
     return j;
   },
   'POST episode': b => { const p = project(b.p), f = inMedia(p, `${epDir(b)}/episode.json`); if (b.create && fs.existsSync(f)) throw new Oops('That episode is already in the app.', 409); fs.mkdirSync(path.dirname(f), { recursive: true }); writeSafe(f, JSON.stringify(b.data, null, 1)); backupSoon(p); return {}; },
   'GET thread': q => { try { return JSON.parse(fs.readFileSync(threadFile(project(q.p)), 'utf8')); } catch (e) { if (e instanceof Oops) throw e; return { messages: [] }; } },
   'POST thread': b => { const f = threadFile(project(b.p)); if (b.archive && fs.existsSync(f)) fs.renameSync(f, f.replace('.json', `-${Date.now()}.json`)); else writeSafe(f, JSON.stringify({ messages: b.messages }), 0o600); backupSoon(project(b.p)); return {}; }
 };
-const STATIC = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/pages.js': ['pages.js', 'text/javascript'], '/series.js': ['series.js', 'text/javascript'], '/production.js': ['production.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/fonts/title.woff2': ['fonts/title.woff2', 'font/woff2'], '/fonts/label.woff2': ['fonts/label.woff2', 'font/woff2'], '/fonts/ui.woff2': ['fonts/ui.woff2', 'font/woff2'], '/fonts/display.woff2': ['fonts/display.woff2', 'font/woff2'], '/fonts/script.woff2': ['fonts/script.woff2', 'font/woff2'], '/icon.png': ['icon.png', 'image/png'] };
+const STATIC = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/pages.js': ['pages.js', 'text/javascript'], '/series.js': ['series.js', 'text/javascript'], '/production.js': ['production.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/layers.js': ['layers.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/fonts/title.woff2': ['fonts/title.woff2', 'font/woff2'], '/fonts/label.woff2': ['fonts/label.woff2', 'font/woff2'], '/fonts/ui.woff2': ['fonts/ui.woff2', 'font/woff2'], '/fonts/display.woff2': ['fonts/display.woff2', 'font/woff2'], '/fonts/script.woff2': ['fonts/script.woff2', 'font/woff2'], '/icon.png': ['icon.png', 'image/png'] };
 function body(req) {
   return new Promise((ok, no) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > 90e6) { no(new Oops('That file is too large. The limit is about 60 MB.', 413)); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch { no(new Oops('Bad request.')); } }); req.on('error', no); });
 }
