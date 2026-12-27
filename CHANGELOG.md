@@ -1,5 +1,12 @@
 # Changes
 
+## 1.6.0
+
+- New for four-layer panels: Looking through a window. ChatGPT draws the room, what's inside it, the window and its wall, and anything closest to us. As the camera passes, the room turns in real perspective and more of it comes into view.
+- It also works for doorways, windshields and looking out from inside. New shot lists mark these shots.
+- Cleaner cut-outs. Broken glass stays see-through, and loose hair and soft edges keep their shape.
+- The hand-off folder gives the measurements and method for each window panel.
+
 ## 1.5.0
 
 - Four-layer panels now move with the ground. The road gets nearer toward the bottom of the picture, and anything standing on it moves exactly as much as the spot it touches, so nothing slides.

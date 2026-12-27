@@ -83,7 +83,7 @@ Every finalized episode also gets a cover with the logo, season, episode number 
    - Claude checks the art. If it finds a real problem, it writes a correction, ChatGPT makes it, and the panel returns to Pending artwork.
    - When the art passes, Claude writes custom prompts for the parallax layers and ChatGPT makes them.
    - Claude reviews the layers and sends new prompts back until they pass, for up to 3 rounds. Then you decide.
-   - For a panel with real depth, choose "Use four separate layers for this panel". Each depth is drawn as its own picture, and you see them moving before you approve.
+   - For a panel with real depth, choose "Use four separate layers for this panel", or "Looking through a window". Each depth is drawn as its own picture, and you see them moving before you approve.
 5. **Briefs:** ChatGPT runs Prompt 2 for each panel. The app checks the exact words, length, movement and camera range.
 6. **Voices:** two takes per line with your approved voices. You listen and pick.
 7. **Transitions:** ChatGPT runs Prompt 3 for the whole episode.

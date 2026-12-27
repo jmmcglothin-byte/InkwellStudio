@@ -313,7 +313,7 @@ const epDir = b => { if (!EPDIR.test(b.ep || '')) throw new Oops('That episode i
 function freshFile(p, stem, ext) {
   for (let v = 1; ; v++) { const rel = `${stem}_v${v}${ext}`, full = inMedia(p, rel); if (!fs.existsSync(full)) { fs.mkdirSync(path.dirname(full), { recursive: true }); return { rel, full }; } }
 }
-const KIND = /^(\d{2}_(full|bg|nofg|far|mid|subject|front|midkey|subjectkey|frontkey)|ref_[a-z0-9-]{1,60})$/;
+const KIND = /^(\d{2}_(full|bg|nofg|far|mid|subject|front|midkey|subjectkey|frontkey|room|inside|window|near|insidekey|windowkey|nearkey)|ref_[a-z0-9-]{1,60})$/;
 const pictureAt = (p, r) => (r.root === 'media' ? inMedia : inVault)(p, r.path, ['.png', '.jpg', '.jpeg', '.webp']);
 async function makePicture(b) {
   const p = project(b.p), dir = epDir(b); if (!KIND.test(b.name || '')) throw new Oops('Bad picture name.');
@@ -545,7 +545,7 @@ const api = {
   'GET episode': q => {
     const p = project(q.p), d = epDir(q), j = JSON.parse(fs.readFileSync(inMedia(p, `${d}/episode.json`), 'utf8')), drafts = inMedia(p, `${d}/Drafts`);
     // Pictures that finished after the window closed are paid for, so put them back on their panel.
-    if (fs.existsSync(drafts)) for (const f of fs.readdirSync(drafts).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) { const m = /^(\d{2})_(full|bg|nofg|far|midkey|subjectkey|frontkey)_v\d+\./.exec(f), x = m && (j.panels || []).find(y => y.n === +m[1]), rel = `${d}/Drafts/${f}`; if (x && !(x.drafts[m[2]] ||= []).includes(rel)) x.drafts[m[2]].push(rel); const g = /^ref_(.+)_v\d+\./.exec(f), y = g && (j.refArt || []).find(z => z.slug === g[1]); if (y && !y.drafts.includes(rel)) y.drafts.push(rel); }
+    if (fs.existsSync(drafts)) for (const f of fs.readdirSync(drafts).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) { const m = /^(\d{2})_(full|bg|nofg|far|midkey|subjectkey|frontkey|room|insidekey|windowkey|nearkey)_v\d+\./.exec(f), x = m && (j.panels || []).find(y => y.n === +m[1]), rel = `${d}/Drafts/${f}`; if (x && !(x.drafts[m[2]] ||= []).includes(rel)) x.drafts[m[2]].push(rel); const g = /^ref_(.+)_v\d+\./.exec(f), y = g && (j.refArt || []).find(z => z.slug === g[1]); if (y && !y.drafts.includes(rel)) y.drafts.push(rel); }
     return j;
   },
   'POST episode': b => { const p = project(b.p), f = inMedia(p, `${epDir(b)}/episode.json`); if (b.create && fs.existsSync(f)) throw new Oops('That episode is already in the app.', 409); fs.mkdirSync(path.dirname(f), { recursive: true }); writeSafe(f, JSON.stringify(b.data, null, 1)); backupSoon(p); return {}; },
