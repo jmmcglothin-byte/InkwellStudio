@@ -1,0 +1,11 @@
+name: Video probe
+on: { push: { branches: [video-builder] } }
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npx electron test/probe/main.js
+        timeout-minutes: 4
