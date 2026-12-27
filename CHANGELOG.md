@@ -1,5 +1,9 @@
 # Changes
 
+## 1.6.1
+
+- Window panels: a long corridor's small back wall is now used as measured, so the perspective is right. A hairline between the back wall and the side walls is gone.
+
 ## 1.6.0
 
 - New for four-layer panels: Looking through a window. ChatGPT draws the room, what's inside it, the window and its wall, and anything closest to us. As the camera passes, the room turns in real perspective and more of it comes into view.
