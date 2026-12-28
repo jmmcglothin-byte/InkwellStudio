@@ -65,17 +65,20 @@ const Production = (() => {
 - Give the arc a shape: a strong opening, rising pressure, a turn near the middle, and an ending that pulls into the next arc.
 - Every episode needs its own reason to exist and an ending that makes people want the next one.
 - Say which reveals belong in this arc and which must not be hinted at yet.
-- Offer any recovered draft or unassigned scene a place where it fits, and mark that as my call.
-- Anything my notes leave open becomes a question for me.`],
+- Give any recovered draft or unassigned scene a place where it fits.
+- ChatGPT has full creative freedom. It makes the story decisions itself, within the story facts, the finished episodes and the timeline.
+- No blank or unscripted episodes. Every episode gets a complete entry.`],
     ['Check the series plan', 'After ChatGPT plans or changes an arc.', `- Flag contradictions with the story facts, the bible, the timeline or a finished episode.
 - Flag anything revealed or hinted at too early.
-- Flag open decisions that were settled without me.
+- ChatGPT may settle open decisions. Flag one only if it contradicts the notes or reveals something too early.
+- Flag any episode that is blank, vague, or only a placeholder. No episode may be left unwritten.
 - Flag episodes that repeat each other, have no clear beat, or end without a pull.
 - Say what to do instead, in one sentence.`],
     ['Request an episode script', 'When a new episode starts.', `- Use the episode's plan entry, my decisions, the story facts, how the last episode ended, and what the next one needs.
 - Be specific about the opening image, the turn and the ending.
 - Name what must not be revealed or explained.
-- Aim for 45 to 70 seconds in about 9 to 12 panels.`],
+- Aim for 45 to 70 seconds in about 9 to 12 panels.
+- The script is complete from the first panel to the last. Nothing is left blank or to be written later.`],
     ['Check an episode script', 'After ChatGPT writes or changes a script.', `- Flag contradictions with the story facts, the timeline or the plan entry.
 - Flag early reveals, and mysteries that were explained.
 - Flag lines too long for their panel, panels that show the same thing twice, and anything that can't be shown as one still image with movement.
@@ -231,12 +234,12 @@ const Production = (() => {
   const longLines = t => [...t.matchAll(/["“]([^"”\n]{20,})["”]/g)].map(m => m[1]).filter(x => Series.words(x) > Series.maxWords(7)).map(x => `This line has ${Series.words(x)} words, and the longest panel fits about ${Series.maxWords(7)}: “${x}”`);
   const scriptRun = e0 => { const pid = S.proj.id; return job2('script', e0, pid, async (e, step) => {
     const old = e.script.trim(), BIBLE = S.tree.notes.filter(n => /^01 Series\/[^/]+\.md$|^02 Characters\/Cast Index\.md$|^04 Episodes\/[^/]*Roadmap\.md$/.test(n) || CORE().slice(0, 3).includes(n)), en = planner.entry(e.number), next = planner.entry(e.number + 1), show = x => x ? `${x.title}. ${x.beat} Reveals: ${x.reveal || 'none'}. Who: ${x.who}. Ends: ${x.end}${x.ask ? ` Open question: ${x.ask} ${x.answer ? 'Author’s decision: ' + x.answer : 'Not decided, so leave it open.'}` : ''}` : 'no entry';
-    const ctx = `PLAN ENTRY FOR THIS EPISODE\n${show(en)}\n\nTHE NEXT EPISODE, for context only\n${show(next)}\n\nPREVIOUS EPISODE ENDED WITH\n${e.prev || 'not stated'}\n\n${Series.storyFacts(Series.prompt(N.master, 1))}`, sys = 'You write episodes of this series. Follow the attached production rules, and do not repeat a mistake from the lessons learned note. Follow the reveal gates: never reveal or hint at anything early. Never settle an open decision. Return only the script, with one numbered entry per panel: what we see in a sentence or two, then the speaker and the exact line in quotation marks. About 10 words fit a 5-second panel. A panel may have no line. End on an image and a sound that can fade into black.';
+    const ctx = `PLAN ENTRY FOR THIS EPISODE\n${show(en)}\n\nTHE NEXT EPISODE, for context only\n${show(next)}\n\nPREVIOUS EPISODE ENDED WITH\n${e.prev || 'not stated'}\n\n${Series.storyFacts(Series.prompt(N.master, 1))}`, sys = 'You write episodes of this series. Follow the attached production rules, and do not repeat a mistake from the lessons learned note. Follow the reveal gates: never reveal or hint at anything early. ' + (planner.free() ? 'You have full creative freedom in how the episode is told, and you settle small open points yourself, so nothing waits for the author.' : 'Never settle an open decision.') + ' Return only the script, with one numbered entry per panel: what we see in a sentence or two, then the speaker and the exact line in quotation marks. About 10 words fit a 5-second panel. A panel may have no line. End on an image and a sound that can fade into black. Write the complete script. Never leave a panel or line blank, or as a placeholder.';
     let first;
     if (old) first = { who: 'user', text: `Revise this episode script. Change only what I ask for and keep everything else word for word.\n\nCURRENT SCRIPT\n${old}\n\nWHAT TO CHANGE\n${e.idea}\n\n${ctx}` };
     else { step('Claude is writing the script request'); e.request = (await ask('claude', [{ who: 'user', text: `Write the request that asks ChatGPT for the script of Season ${e.season}, Episode ${e.number}, "${e.title}".\n\n${task('Request an episode script')}\n\nWHAT THE AUTHOR WANTS\n${e.idea || 'nothing extra'}\n\n${ctx}\n\nReturn only the request.` }], BIBLE, task('Always'))).trim(); first = { who: 'user', text: `${e.request}\n\nWHAT THE AUTHOR WANTS\n${e.idea || 'nothing extra'}\n\n${ctx}` }; }
     step('ChatGPT is writing the script'); let t = (await ask('openai', [first], BIBLE, sys)).trim();
-    const judge = async x => { step('Claude is checking the script'); const v = await claudeJson(`Check this script for Episode ${e.number}, "${e.title}".\n\n${task('Check an episode script')}\n\nWHAT THE AUTHOR WANTS\n${e.idea || 'nothing extra'}\n\n${ctx}\n\nSCRIPT\n${x}\n\nReturn: {"problems":["what is wrong and what to do instead"]}`, [], BIBLE); return [...longLines(x), ...words(v.problems)]; };
+    const judge = async x => { step('Claude is checking the script'); const v = await claudeJson(`Check this script for Episode ${e.number}, "${e.title}".\n\n${task('Check an episode script')}\n\nWHAT THE AUTHOR WANTS\n${e.idea || 'nothing extra'}\n\n${ctx}\n\nSCRIPT\n${x}\n\n${planner.free() ? 'The author has given ChatGPT full creative freedom. Flag a choice only if it contradicts the notes or the plan, or reveals something too early.\n\n' : ''}Return: {"problems":["what is wrong and what to do instead"]}`, [], BIBLE); return [...(/\b(tbd|to be (written|decided|determined))\b|\[(insert|placeholder|line|dialogue)\b/i.test(x) ? ['Part of the script is a placeholder. Write it in full.'] : []), ...longLines(x), ...words(v.problems)]; };
     let bad = await judge(t); if (bad.length) { step('ChatGPT is making Claude’s corrections'); t = (await ask('openai', [first, { who: 'openai', text: t }, { who: 'user', text: `Correct these problems and return the complete script. Keep everything else.\n${bad.join('\n')}` }], BIBLE, sys)).trim(); bad = await judge(t); }
     if (e.script.trim() !== old) throw new Error('You edited the script in the meantime, so yours was kept.'); e.script = t; e.scriptCheck = bad; e.scriptBy = t; e.idea = '';
   }); };
@@ -282,7 +285,7 @@ const Production = (() => {
   let starting = false;
   async function startPlanned(x) {
     if (starting) return; const v = { season: x.season, number: x.n, title: x.title, want: '', auto: true }, en = planner.entry(x.n), go = async a => { const en = planner.entry(x.n); if (starting) return; starting = true; try { await begin(v, en, a); } finally { starting = false; } };
-    if (!en) throw new Error('This episode is no longer in the plan. Open Series plan to check it.'); if (!en.ask || en.answer) return go(en.answer || '');
+    if (!en) throw new Error('This episode is no longer in the plan. Open Series plan to check it.'); if (!en.ask || en.answer) return go(en.answer || ''); if (planner.free()) { starting = true; let got; toast('ChatGPT is settling an open decision first. This can take a minute or two.'); try { got = await planner.chooseOne(x.n); } finally { starting = false; } v.title = got.title; return go(got.answer); }
     const t = h('textarea', { rows: 3 }), note = h('p', { className: 'state working', role: 'status', hidden: true }, 'ChatGPT is choosing. This can take a minute or two.');
     dialog(h('h2', {}, `Episode ${pad(x.n)}: ${x.title}`), field(en.ask, t, 'The plan left this one for you to decide.'), note, h('div', { className: 'row' }, btn('Use my answer', () => { if (!t.value.trim()) throw new Error('Write your answer first, or let ChatGPT choose.'); return go(t.value); }, { className: 'main' }), btn('Let ChatGPT choose', async b => { const all = [...b.target.closest('dialog').querySelectorAll('button')], pid = S.proj.id; all.forEach(x => x.disabled = true); note.hidden = false; try { const got = await planner.chooseOne(x.n); if (S.proj?.id !== pid || !note.isConnected) return; v.title = got.title; toast(`ChatGPT chose: ${got.answer}`); await go(got.answer); } finally { all.forEach(x => x.disabled = false); note.hidden = true; } }), btn('Leave it open', () => go('')), btn('Cancel', closeDialog)));
   }

@@ -1,7 +1,7 @@
 {
   "name": "inkwell-studio",
   "productName": "Inkwell Studio",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "A desktop studio for making graphic novels from an Obsidian vault, with Claude and ChatGPT.",
   "author": "jmmcglothin-byte",
   "license": "UNLICENSED",

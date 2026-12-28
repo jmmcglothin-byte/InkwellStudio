@@ -1,5 +1,10 @@
 # Changes
 
+## 1.10.0
+
+- ChatGPT has full creative freedom when it plans and writes. It makes the story decisions itself, within the story facts, finished episodes and the timeline, and shows what it chose and why. You can change any of them, or turn this off on the Series plan tab to be asked instead.
+- No blank or unscripted episodes. The app checks every entry, asks ChatGPT again for any that are empty or only a placeholder, and won't approve an arc that still has one.
+
 ## 1.9.0
 
 - Let ChatGPT choose: hand a story decision back to ChatGPT, one at a time or all at once. It decides from the continuity so far and the plan for the whole series, gives its reason, and adjusts other episodes if they need to fit. Claude then checks the result. You can overrule any choice.
