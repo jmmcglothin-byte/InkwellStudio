@@ -5,5 +5,6 @@ contextBridge.exposeInMainWorld('inkwell', {
   onUpdate: f => { ipcRenderer.on('update', (e, u) => f(u)); ipcRenderer.invoke('update-state').then(f); },
   onClosing: f => ipcRenderer.on('closing', () => { ipcRenderer.send('closing-seen'); f(); }),
   check: () => ipcRenderer.invoke('check'),
+  bar: (color, symbols) => ipcRenderer.send('bar', color, symbols),
   restart: anyway => ipcRenderer.invoke('restart', !!anyway)
 });

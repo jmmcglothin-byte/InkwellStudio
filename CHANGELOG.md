@@ -1,5 +1,13 @@
 # Changes
 
+## 2.0.0
+
+- **Two new looks, each in light and dark.** Spatial has see-through glass panels floating over your own finished art, which follows the episode you are working on. Neomorphism has smooth raised and pressed shapes on one soft surface.
+- Choose a look in Settings, under Appearance. A button at the top of every screen switches between light and dark, or the app can match Windows. The original design is still there.
+- Progress is shown as a ring, on and off settings are switches, and sliders have round knobs.
+- A logo with light lettering gets a dark plate in light mode, so it stays readable.
+- The window frame follows the look you choose.
+
 ## 1.17.0
 
 - **Storyboard**: a new step between Shot list and Images. ChatGPT sketches every panel in rough pencil, four to a sheet, and the app numbers and names each frame. Approve a frame or say what to change. Up to four changed frames are redrawn together for one picture, and the other frames never move.

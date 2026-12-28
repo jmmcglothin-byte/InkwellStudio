@@ -1,6 +1,6 @@
 // The Windows app: one window, the local server beside it, and updates from GitHub.
 const { app, BrowserWindow, Menu, dialog, ipcMain, powerSaveBlocker, shell, utilityProcess } = require('electron');
-const path = require('path'), http = require('http');
+const fs = require('fs'), path = require('path'), http = require('http');
 const FIRST_PORT = Number(process.env.PORT) || 4747, SIX_HOURS = 6 * 60 * 60 * 1000;
 let win, server, port = FIRST_PORT, quitting = false, installing = false, noAnswer = null, update = { state: 'idle' };
 const waiting = new Map(); let ticket = 0;
@@ -40,8 +40,12 @@ async function start() {
 }
 
 /* ---------- the window ---------- */
+// The window frame follows the look chosen in Settings, and starts in the same color next time.
+const tintFile = () => path.join(app.getPath('userData'), 'look.json'); let tint = { color: '#11151d', symbolColor: '#e9edf5' };
+ipcMain.on('bar', (e, color, symbolColor) => { if (![color, symbolColor].every(x => /^#[0-9a-f]{6}$/i.test(x || ''))) return; tint = { color, symbolColor }; try { win?.setTitleBarOverlay({ ...tint, height: 43 }); win?.setBackgroundColor(color); fs.writeFileSync(tintFile(), JSON.stringify(tint)); } catch {} });
 function openWindow() {
-  win = new BrowserWindow({ width: 1440, height: 920, minWidth: 900, minHeight: 620, show: false, backgroundColor: '#04081a', title: 'Inkwell Studio', icon: path.join(__dirname, '..', 'public', 'icon.png'), titleBarStyle: 'hidden', titleBarOverlay: { color: '#04081a', symbolColor: '#fbeee0', height: 43 }, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, additionalArguments: [`--inkwell-version=${app.getVersion()}`] } });
+  try { const t = JSON.parse(fs.readFileSync(tintFile(), 'utf8')); if ([t.color, t.symbolColor].every(x => /^#[0-9a-f]{6}$/i.test(x || ''))) tint = { color: t.color, symbolColor: t.symbolColor }; } catch {}
+  win = new BrowserWindow({ width: 1440, height: 920, minWidth: 900, minHeight: 620, show: false, backgroundColor: tint.color, title: 'Inkwell Studio', icon: path.join(__dirname, '..', 'public', 'icon.png'), titleBarStyle: 'hidden', titleBarOverlay: { ...tint, height: 43 }, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, additionalArguments: [`--inkwell-version=${app.getVersion()}`] } });
   const home = `http://localhost:${port}`, w = win.webContents;
   win.once('ready-to-show', () => { win.maximize(); win.show(); });
   // Links to other sites open in the normal browser. This window only ever shows the app.
