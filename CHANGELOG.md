@@ -1,5 +1,15 @@
 # Changes
 
+## 1.17.0
+
+- **Storyboard**: a new step between Shot list and Images. ChatGPT sketches every panel in rough pencil, four to a sheet, and the app numbers and names each frame. Approve a frame or say what to change. Up to four changed frames are redrawn together for one picture, and the other frames never move.
+- Claude checks the whole storyboard for staging, left and right, repeated angles and room for captions, and suggests an exact change for each problem.
+- The finished panel follows its approved frame for camera, layout, body position and light. The numbered sheets are saved beside the episode's notes. You can skip the step.
+- **Poses matched for you**: before sketching, Claude attaches poses from your catalog to the shots that need them.
+- **Claude checks each new drawing before you see it** and has real mistakes corrected, twice at most. Anything still wrong is shown with the drawing. You can turn this off on the Images page.
+- **Make all panels** can run overnight. One failed panel no longer stops the rest, and it is tried again at the end. The app keeps the computer awake while it works or waits for a limit to reset.
+- **Production record** on the Images page: pictures, corrections, your changes and drawing time for each panel, and about how much of your weekly limits the episode used.
+
 ## 1.16.0
 
 - **Find a pose** on every panel and reference image. Claude reads the shot, searches Wikimedia Commons and Openverse for free photos, and shows its best matches with a reason for each. Mirror one if it shows the wrong hand or side.

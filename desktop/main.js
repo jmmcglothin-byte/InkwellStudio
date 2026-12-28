@@ -1,5 +1,5 @@
 // The Windows app: one window, the local server beside it, and updates from GitHub.
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, powerSaveBlocker, shell, utilityProcess } = require('electron');
 const path = require('path'), http = require('http');
 const FIRST_PORT = Number(process.env.PORT) || 4747, SIX_HOURS = 6 * 60 * 60 * 1000;
 let win, server, port = FIRST_PORT, quitting = false, installing = false, noAnswer = null, update = { state: 'idle' };
@@ -17,11 +17,13 @@ function launch() {
   return new Promise(done => {
     const child = utilityProcess.fork(path.join(__dirname, '..', 'server.js'), [], { serviceName: 'Inkwell Studio server', stdio: 'pipe', env: { ...process.env, PORT: String(port), STUDIO_NO_OPEN: '1' } }); let up = false, log = '';
     for (const s of [child.stdout, child.stderr]) s.on('data', d => { log = (log + d).slice(-4000); if (!app.isPackaged) process.stdout.write(d); });
-    child.on('message', m => { if (m.ready) { up = true; server = child; done({ ok: true }); } else if (m.busy) done({ busy: true }); else if (waiting.has(m.id)) { waiting.get(m.id)(m.result); waiting.delete(m.id); } });
+    child.on('message', m => { if (typeof m.awake === 'boolean') return stayAwake(m.awake); if (m.ready) { up = true; server = child; done({ ok: true }); } else if (m.busy) done({ busy: true }); else if (waiting.has(m.id)) { waiting.get(m.id)(m.result); waiting.delete(m.id); } });
     child.on('exit', () => { if (!up) return done({ log }); server = null; for (const f of waiting.values()) f(null); waiting.clear(); if (installing) return; quitting = true; app.quit(); });
   });
 }
 // Asks the server to do something and waits for its answer. No answer in 20 seconds counts as a failure.
+// The computer doesn't go to sleep while work is running. The screen still can.
+let block = null; function stayAwake(on) { if (on && block === null) block = powerSaveBlocker.start('prevent-app-suspension'); if (!on && block !== null) { powerSaveBlocker.stop(block); block = null; } }
 const ask = cmd => new Promise(done => { if (!server) return done(null); const id = ++ticket, t = setTimeout(() => { waiting.delete(id); done(null); }, 20000); waiting.set(id, r => { clearTimeout(t); done(r); }); server.postMessage({ id, cmd }); });
 // Is the copy on this port another Inkwell Studio, such as the earlier version that ran in a browser?
 const isOurs = () => new Promise(done => { const q = http.get({ host: '127.0.0.1', port, path: '/', timeout: 2000 }, r => { let t = ''; r.on('data', d => t += d); r.on('end', () => done(/Inkwell Studio|Graphic Novel Studio/.test(t))); }); q.on('error', () => done(false)); q.on('timeout', () => { q.destroy(); done(false); }); });

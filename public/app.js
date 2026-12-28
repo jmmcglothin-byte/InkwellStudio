@@ -13,6 +13,8 @@ function hold(l) {
   const old = holds.get(l.who); if (old) { if (l.resetsAt) old.at = l.resetsAt * 1000 + 60000; return old.promise; }
   const x = { who: l.who, at: l.resetsAt ? l.resetsAt * 1000 + 60000 : Date.now() + 1800000, known: !!l.resetsAt }; x.promise = new Promise((ok, no) => { x.go = () => { holds.delete(l.who); showHolds(); ok(); }; x.stop = () => { holds.delete(l.who); showHolds(); no(new Stopped(`Paused at your ${NAMES[l.who]} limit. Finished work is saved. Continue whenever you like.`)); }; }); holds.set(l.who, x); showHolds(); return x.promise;
 }
+// Keeps the computer awake while something is running or waiting for a limit to reset. The screen may still turn off.
+let awake = false; setInterval(() => { const on = holds.size > 0 || Production.running() > 0; if (on === awake) return; awake = on; api1('awake', { on }).catch(() => { awake = !on; }); }, 4000);
 setInterval(() => { for (const x of [...holds.values()]) if (Date.now() >= x.at) x.go(); }, 5000);
 function showHolds() {
   let el = $('#holds'); if (!el) { el = h('div', { id: 'holds', role: 'status' }); document.body.append(el); }
