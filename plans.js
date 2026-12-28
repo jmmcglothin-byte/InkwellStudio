@@ -72,6 +72,14 @@ async function claudeStatus() {
   let out = ''; await run('claude', ['auth', 'status', '--json'], { input: '', minutes: .5, onLine: l => { out += l + '\n'; } }); let j; try { j = JSON.parse(out); } catch { throw new PlanError("Claude Code didn't say whether it is signed in. Open it once in PowerShell, then try again."); }
   return { found: true, signedIn: !!j.loggedIn, plan: j.loggedIn && j.subscriptionType || null, byPlan: !!j.loggedIn && j.authMethod === 'claude.ai', limit: lastClaude };
 }
+// What is left of the Claude plan. Claude Code answers this itself without sending a message, so asking uses none of the plan.
+async function claudeUsage() {
+  let got, refused = false; const dir = scratch();
+  try { await run('claude', ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--safe-mode', '--no-session-persistence'], { cwd: dir, minutes: .5, input: JSON.stringify({ type: 'control_request', request_id: 'usage', request: { subtype: 'get_usage', skip_behaviors: true } }) + '\n', onLine: l => { let e; try { e = JSON.parse(l); } catch { return; } if (e.type !== 'control_response') return; if (e.response?.subtype === 'success') got = e.response.response; else refused = true; } }); } catch { } finally { tidy(dir); }
+  const l = got?.rate_limits, w = (x, mins, name) => x && Number.isFinite(x.utilization) ? { used: Math.round(x.utilization), resetsAt: x.resets_at ? Math.round(Date.parse(x.resets_at) / 1000) || null : null, mins, name } : null;
+  if (!l) return { windows: null, why: refused || !got ? 'old' : 'none' };
+  return { windows: [w(l.five_hour, 300), w(l.seven_day, 10080), w(l.seven_day_opus, 10080, 'Opus'), w(l.seven_day_sonnet, 10080, 'Sonnet'), ...(l.model_scoped || []).map(m => w(m, 10080, m.display_name))].filter((x, i, a) => x && a.findIndex(y => y && y.mins === x.mins && y.name === x.name) === i), extra: l.extra_usage ? !!l.extra_usage.is_enabled : null };
+}
 // Asks Codex's own local service a few questions, then closes it.
 async function codexAsk(asks) {
   const got = {}, send = (c, o) => c.stdin.write(JSON.stringify(o) + '\n'), [cmd, ...pre] = program('openai'); let over = false;
@@ -177,4 +185,4 @@ const codexImage = o => turn('openai', async () => {
     throw new PlanError(`ChatGPT finished without making a picture.${last ? ' It said: ' + last.slice(0, 300) : ' Try again.'}`);
   } finally { tidy(dir); }
 });
-module.exports = { EFFORTS, codexModels, find, claudeStatus, codexStatus, claudeText, codexText, codexImage, stopAll, PlanError };
+module.exports = { EFFORTS, codexModels, find, claudeStatus, claudeUsage, codexStatus, claudeText, codexText, codexImage, stopAll, PlanError };

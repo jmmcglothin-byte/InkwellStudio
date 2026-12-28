@@ -1,5 +1,10 @@
 # Changes
 
+## 1.8.0
+
+- Settings shows what is left of your Claude plan, with a bar and reset time for each limit, like ChatGPT. Checking doesn't send a message.
+- It also warns you if extra usage is turned on in your Claude account.
+
 ## 1.7.0
 
 - Series plan shows how far along the whole series is, and every step while an arc is being planned: what is happening now, the time spent, and how long that step took last time.

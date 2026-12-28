@@ -466,7 +466,7 @@ const publicState = () => ({ projects: config.projects, claudeModel: config.clau
 const threadFile = p => path.join(HOME, `chat-${p.id}.json`);
 const api = {
   'GET state': publicState,
-  'GET plans': async () => { const safe = f => f().catch(e => ({ found: true, error: e.message })); const [claude, openai] = await Promise.all([safe(Plans.claudeStatus), safe(Plans.codexStatus)]); return { claude, openai }; },
+  'GET plans': async () => { const safe = f => f().catch(e => ({ found: true, error: e.message })); const [claude, openai] = await Promise.all([safe(async () => { const s = await Plans.claudeStatus(); return s.signedIn && s.byPlan ? { ...s, ...await Plans.claudeUsage() } : s; }), safe(Plans.codexStatus)]); return { claude, openai }; },
   'POST settings': b => {
     if (['plan', 'api'].includes(b.mode)) config.mode = b.mode;
     for (const k of ['claudeKey', 'openaiKey', 'elevenKey']) if (typeof b[k] === 'string') config[k] = b[k].trim();
