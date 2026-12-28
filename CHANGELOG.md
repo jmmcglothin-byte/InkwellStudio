@@ -1,5 +1,12 @@
 # Changes
 
+## 1.14.0
+
+- Episodes that carry one of your suggestions are highlighted in the series plan, with a short note saying what you suggested. The note is saved with the plan in your vault and shown when you start the episode.
+- Buttons at the top of the arc jump to each of them.
+- **Mark my suggestions** finds them in a plan you already have, including an approved one.
+- Corrections and scripts now keep what you asked for in place.
+
 ## 1.13.0
 
 - Claude now suggests a fix for every problem it finds. ChatGPT uses the suggestion or solves it its own way, and Claude checks again, for up to three rounds. This covers series plans, scripts, characters, master plans and new series.
