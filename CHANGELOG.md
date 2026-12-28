@@ -1,5 +1,14 @@
 # Changes
 
+## 1.7.0
+
+- Series plan shows how far along the whole series is, and every step while an arc is being planned: what is happening now, the time spent, and how long that step took last time.
+- A draft plan is saved as soon as it is written. If a later step stops, the reason stays on screen and Finish the check picks up where it left off.
+- Episodes from an approved arc appear in the Episodes list as to-do items, with the next one marked.
+- One click on a planned episode starts it. The season, number, title and story come from the plan, and the script is written right away. It only stops to ask a story decision the plan left to you.
+- Small slips in the form of Claude's answers no longer stop the work.
+- Arcs without episode entries now say "Arc planned, episodes not written yet".
+
 ## 1.6.1
 
 - Window panels: a long corridor's small back wall is now used as measured, so the perspective is right. A hairline between the back wall and the side walls is gone.

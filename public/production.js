@@ -206,7 +206,7 @@ const Production = (() => {
   const panelTrack = () => ep.panels.length > 0 && track(S.proj.id + ep.id, 'Episode progress', ep.panels.map(p => { const f = phase(p), left = { held: 'held', review: 'review', stuck: 'review', layers: 'review', paused: 'review' }[f]; return { id: p.n, state: f === 'finished' ? f : f === 'working' ? f : left || 'none', label: `Panel ${pad(p.n)}: ${p.title}. ${PHASE[f](p)}`, open: () => { stage = 'images'; render(); looking = p; review(p); } }; }), { unit: `panels finished${ep.panels.some(p => phase(p) === 'held') ? `, ${ep.panels.filter(p => phase(p) === 'held').length} more approved` : ''}` });
   function seasonTrack(s) {
     const { from, all } = planner.seasonOf(s), mine = list.filter(e => e.season === s), total = Math.max(all, ...mine.map(e => e.number - from + 1)); const parts = [];
-    for (let i = 0; i < total; i++) { const n = from + i, e = mine.find(x => x.number === n), part = e?.panels?.all ? e.panels.done / e.panels.all : 0; parts.push({ id: n, state: e?.status === 'approved' ? 'finished' : e?.app ? 'begun' : 'none', part: e?.status === 'approved' ? 0 : part, label: e ? `Episode ${pad(n)}: ${e.title}. ${e.status === 'approved' ? 'Approved' : e.panels?.all ? `${e.panels.done} of ${e.panels.all} panels finished` : e.status || 'Not started'}` : `Episode ${pad(n)}. Not started` }); }
+    for (let i = 0; i < total; i++) { const n = from + i, e = mine.find(x => x.number === n), part = e?.panels?.all ? e.panels.done / e.panels.all : 0; const plan = !e && planner.planned().some(x => x.n === n); parts.push({ id: n, state: e?.status === 'approved' ? 'finished' : e?.app || plan ? 'begun' : 'none', part: e?.status === 'approved' ? 0 : part, label: e ? `Episode ${pad(n)}: ${e.title}. ${e.status === 'approved' ? 'Approved' : e.panels?.all ? `${e.panels.done} of ${e.panels.all} panels finished` : e.status || 'Not started'}` : `Episode ${pad(n)}. ${plan ? 'Planned, not started' : 'Not planned yet'}` }); }
     return track(`${S.proj.id}/season${s}`, `Season ${s}`, parts, { unit: 'episodes approved', extra: btn('Change length', () => seasonForm(s, total), { className: 'quiet' }) });
   }
   function seasonForm(s, all) {
@@ -214,10 +214,10 @@ const Production = (() => {
     dialog(h('h2', {}, `How long is Season ${s}?`), field('Episodes in this season', i, 'This only changes the progress bar.'), h('div', { className: 'row' }, btn('Save', async () => { const n = Math.floor(+i.value); if (!(n >= low && n <= 200)) throw new Error(`Enter a number from ${low} to 200.`); await planner.setSeason(s, n); closeDialog(); render(); }, { className: 'main' }), btn('Cancel', closeDialog)));
   }
   function home() {
-    const seasons = [...new Set([1, ...list.map(e => e.season)])].sort((a, b) => a - b);
+    const todo = planner.planned().filter(x => !list.some(e => e.number === x.n)).map(x => ({ ...x, number: x.n, season: planner.seasonFor(x.n), todo: true })), first = todo.length ? Math.min(...todo.map(x => x.n)) : 0, seasons = [...new Set([1, ...list.map(e => e.season)])].sort((a, b) => a - b);
     const next = list.length ? Math.max(...list.map(e => e.number)) + 1 : 1, season = list.length ? list[list.length - 1].season : 1;
     return h('div', { className: 'stack' }, h('div', { className: 'row' }, h('div', { className: 'grow' }, h('h1', {}, 'Episodes'), h('p', { className: 'soft' }, `Following ${[src('rules'), src('lessons'), src('plan')].filter(Boolean).map(base).join(', ')} and master prompt version ${Series.version(N.master) || 'unknown'}, read live from your vault.`)), btn('New episode', () => newEpisode(season, next), { className: 'main' })), seasons.map(seasonTrack),
-      list.map(e => h('div', { className: 'proj' }, preview(e), h('div', { className: 'grow' }, h('h2', {}, `Episode ${pad(e.number)}: ${e.title}`), h('div', { className: e.status === 'approved' ? 'good' : 'soft' }, `Season ${e.season}, ${e.status || 'not started'}`), e.status !== 'approved' && e.panels?.all > 0 && h('div', { className: 'mini' }, h('div', { className: 'soft' }, `${e.panels.done} of ${e.panels.all} panels finished`), h('div', { className: 'meter' }, h('i', { style: `width:${e.panels.done / e.panels.all * 100}%` })))), e.app ? btn('Open', async () => { const key = S.proj.id + e.id; if (!loaded.has(key)) loaded.set(key, await api('episode', null, { p: S.proj.id, ep: e.id })); ep = loaded.get(key); cur = 0; stage = (STAGES.find(([k]) => !done[k]()) || STAGES[STAGES.length - 1])[0]; render(); }, { className: 'main' }) : e.plan && btn('Open plan note', () => openNote(e.plan)))));
+      [...list, ...todo].sort((a, b) => a.number - b.number).map(e => e.todo ? h('div', { className: 'proj todo', onclick: act(() => startPlanned(e)) }, h('div', { className: 'peek none', 'aria-hidden': 'true' }, h('b', {}, String(e.n).padStart(3, '0'))), h('div', { className: 'grow' }, h('h2', {}, `Episode ${pad(e.n)}: ${e.title}`), h('div', { className: 'state ' + (e.n === first ? 'review' : 'none') }, `${e.n === first ? 'Up next' : 'To do'}: planned, not started`), h('div', { className: 'soft' }, e.beat), e.ask && !e.answer && h('div', { className: 'soft' }, `Your call when you start it: ${e.ask}`)), btn('Start episode', x => { x.stopPropagation(); return startPlanned(e); }, { className: e.n === first ? 'main' : '' })) : h('div', { className: 'proj' }, preview(e), h('div', { className: 'grow' }, h('h2', {}, `Episode ${pad(e.number)}: ${e.title}`), h('div', { className: e.status === 'approved' ? 'good' : 'soft' }, `Season ${e.season}, ${e.status || 'not started'}`), e.status !== 'approved' && e.panels?.all > 0 && h('div', { className: 'mini' }, h('div', { className: 'soft' }, `${e.panels.done} of ${e.panels.all} panels finished`), h('div', { className: 'meter' }, h('i', { style: `width:${e.panels.done / e.panels.all * 100}%` })))), e.app ? btn('Open', async () => { const key = S.proj.id + e.id; if (!loaded.has(key)) loaded.set(key, await api('episode', null, { p: S.proj.id, ep: e.id })); ep = loaded.get(key); cur = 0; stage = (STAGES.find(([k]) => !done[k]()) || STAGES[STAGES.length - 1])[0]; render(); }, { className: 'main' }) : e.plan && btn('Open plan note', () => openNote(e.plan)))));
   }
   function episode() {
     const body = { script, refs: references, shots, images, briefs, voices, transitions, handoff }[stage]();
@@ -268,11 +268,22 @@ const Production = (() => {
         h('label', { className: 'choice', style: 'border:0;padding:0' }, h('input', { type: 'checkbox', checked: v.auto, onchange: e => v.auto = e.target.checked }), h('span', {}, h('b', {}, 'Write the script right away'), h('div', { className: 'soft' }, 'Claude writes the request, ChatGPT writes the script, and Claude checks it. You review it before anything else happens.')))].filter(Boolean)); };
     const num = k => h('input', { type: 'number', min: 1, value: v[k], oninput: e => { v[k] = e.target.value; if (k === 'number') fill(); } }); fill();
     dialog(h('h2', {}, 'New episode'), h('div', { className: 'row' }, field('Season', num('season')), field('Episode', num('number'))), field('Title', title), box, h('div', { className: 'row' }, btn('Create episode', async () => {
-      const go = v.auto && (en || v.want.trim()), b = list.filter(e => e.season < +v.season || e.season === +v.season && e.number < +v.number).pop(), old = b?.app ? await api('episode', null, { p: S.proj.id, ep: b.id }) : null;
-      if (en && v.ans.t.trim() !== (en.answer || '')) await planner.applyChanges([{ n: en.n, answer: v.ans.t.trim() }]);
-      await createEpisode(v, { idea: v.want.trim(), ...(old ? { prev: old.ended || '', refs: old.refs.map(x => ({ root: x.root, path: x.path })), auto: old.auto } : {}) }); const mine = ep;
-      if (go) { if (!mine.prev && before()) await fromLast().catch(x => toast(x.message, true)); if (ep === mine) await scriptRun(mine); }
+      await begin(v, en, v.ans.t);
     }, { className: 'main' }), btn('Cancel', closeDialog)));
+  }
+  // Creates the episode, carries on from the one before, and has the script written.
+  async function begin(v, en, answer) {
+    const go = v.auto && (en || v.want.trim()), b = list.filter(e => e.season < +v.season || e.season === +v.season && e.number < +v.number).pop(), old = b?.app ? await api('episode', null, { p: S.proj.id, ep: b.id }) : null;
+    if (en && answer.trim() !== (en.answer || '')) await planner.applyChanges([{ n: en.n, answer: answer.trim() }]);
+    await createEpisode(v, { idea: v.want.trim(), ...(old ? { prev: old.ended || '', refs: old.refs.map(x => ({ root: x.root, path: x.path })), auto: old.auto } : {}) }); const mine = ep;
+    if (go) { if (!mine.prev && before()) await fromLast().catch(x => toast(x.message, true)); if (ep === mine) await scriptRun(mine); }
+  }
+  // One click on a planned episode. Everything comes from the plan. It only stops for a story decision that is still the author's.
+  let starting = false;
+  async function startPlanned(x) {
+    if (starting) return; const v = { season: x.season, number: x.n, title: x.title, want: '', auto: true }, en = planner.entry(x.n), go = async a => { if (starting) return; starting = true; try { await begin(v, en, a); } finally { starting = false; } };
+    if (!en) throw new Error('This episode is no longer in the plan. Open Series plan to check it.'); if (!en.ask || en.answer) return go(en.answer || '');
+    const t = h('textarea', { rows: 3 }); dialog(h('h2', {}, `Episode ${pad(x.n)}: ${x.title}`), field(en.ask, t, 'The plan left this one for you to decide.'), h('div', { className: 'row' }, btn('Use my answer', () => { if (!t.value.trim()) throw new Error('Write your answer first, or leave it open.'); return go(t.value); }, { className: 'main' }), btn('Leave it open', () => go('')), btn('Cancel', closeDialog)));
   }
   async function createEpisode(v, extra = {}) {
     if (!clean(v.title)) throw new Error('Give the episode a title.'); const s = +v.season, n = +v.number; if (!(s > 0 && s < 100 && n > 0 && n < 1000)) throw new Error('Check the season and episode numbers.'); if (list.some(e => e.season === s && e.number === n)) throw new Error('That episode already exists.');
@@ -475,10 +486,16 @@ const Production = (() => {
   })();
   const editPrompt = t => `Edit Image 1. Change only this: ${t}\nKeep everything else exactly the same: framing, positions, colors, linework and lighting. Any other images are references for matching people, places and objects. Never return the original as if it were the edit.`;
   const changePanel = (p, from, t, why) => job(p, async (e, here, pid) => { say(p, `ChatGPT is making ${why ? 'Claude’s' : 'your'} change in a new chat`); log(p, why ? 'claude' : 'user', why ? `Sent back for corrections: ${why}` : t); p.see = await picture(e, p, 'full', editPrompt(t), [{ root: 'media', path: from }, ...(p.used || e.refs).slice(0, MAXREFS - 1)], pid); p.fixNote = why || ''; if (!why) (p.asks ||= []).push(t); log(p, 'openai', why ? 'Made Claude’s corrections. Waiting for your review.' : 'Made your change.'); })();
+  // Reads JSON even when it has small slips: line breaks or plain quotation marks inside a sentence, or a comma too many.
+  function readJson(t) {
+    const x = t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1); try { return JSON.parse(x); } catch { }
+    let out = '', inside = false; for (let i = 0; i < x.length; i++) { const c = x[i]; if (!inside) { out += c; if (c === '"') inside = true; continue; } if (c === '\\') { out += c + (x[++i] || ''); continue; } if (c === '\n') { out += '\\n'; continue; } if (c === '\r') continue; if (c === '\t') { out += ' '; continue; } if (c === '"') { const rest = x.slice(i + 1).trimStart(); if (!rest || /^[:}\]]/.test(rest) || /^,\s*["{}\[\]\d\-tfn]/.test(rest)) { out += c; inside = false; } else out += '\\"'; continue; } out += c; }
+    try { return JSON.parse(out.replace(/,(\s*[}\]])/g, '$1')); } catch { return null; }
+  }
   async function claudeJson(text, imgs, notes = [...CORE(), BASE]) {
     const go = extra => ask('claude', [{ who: 'user', text: text + extra, images: imgs }], notes.filter(n => S.tree.notes.includes(n)), `${task('Always')}\n\nReply with only the JSON requested, with no other text.`);
-    for (let i = 0; i < 2; i++) { const t = await go(i ? '\n\nYour last reply was not valid JSON. Return only valid JSON.' : ''); try { return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch { } }
-    throw new Error('Claude’s review came back in the wrong form. Press Continue to try again.');
+    for (let i = 0; i < 2; i++) { const t = await go(i ? '\n\nYour last reply was not valid JSON. Return only valid JSON.' : ''); const got = readJson(t); if (got) return got; }
+    throw new Error('Claude’s answer came back in a form the app couldn’t read, twice. Try again.');
   }
   const layerRules = () => { const f = Series.prompt(N.master, 2), i = f.indexOf('\nIMAGES\n'), j = f.indexOf('\nProvide the', i); return i < 0 ? '' : f.slice(i, j < 0 ? undefined : j).trim(); };
   const words = v => Array.isArray(v) ? v.map(String).filter(Boolean) : v ? [String(v)] : [];
@@ -725,5 +742,5 @@ const Production = (() => {
   const obsidian = path => 'obsidian://open?path=' + encodeURIComponent(S.proj.vault.replace(/[\\/]$/, '') + (S.proj.vault.includes('\\') ? '\\' + path.replace(/\//g, '\\') : '/' + path));
   const titleOf = k => k.startsWith('gpt') ? `ChatGPT prompt ${k[3]}` : k === 'rules' ? 'Panel Production Rules' : `Claude ${TASKS[+k.slice(2)][0]}`;
   const planner = SeriesPlan({ pad, clean, busy, draw: () => draw(), note, put, claudeJson, task, story, today, tag, src, fresh, MASTER, get N() { return N; }, get list() { return list; } });
-  return { get ep() { return ep; }, titleOf, paintCover, sources, src, plan: planner, running: () => busy.size, rules, always: () => task('Always'), load, view, flush, close, align, core: CORE };
+  return { get ep() { return ep; }, readJson, titleOf, paintCover, sources, src, plan: planner, running: () => busy.size, rules, always: () => task('Always'), load, view, flush, close, align, core: CORE };
 })();
