@@ -1,5 +1,14 @@
 # Changes
 
+## 1.9.0
+
+- Let ChatGPT choose: hand a story decision back to ChatGPT, one at a time or all at once. It decides from the continuity so far and the plan for the whole series, gives its reason, and adjusts other episodes if they need to fit. Claude then checks the result. You can overrule any choice.
+- The same button is there when you start an episode that still has an open decision.
+- Decisions that need you stand out in amber, with a button that takes you to the next one.
+- Every episode in a plan has its own box.
+- Let ChatGPT fix these: hands back the problems Claude found.
+- The reason behind each of ChatGPT's choices is saved in the plan note.
+
 ## 1.8.0
 
 - Settings shows what is left of your Claude plan, with a bar and reset time for each limit, like ChatGPT. Checking doesn't send a message.
