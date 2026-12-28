@@ -15,6 +15,7 @@ const isProduction = v => fs.existsSync(path.join(v, MASTER)) && fs.existsSync(p
 const DEFAULTS = { mode: 'plan', claudeKey: '', openaiKey: '', elevenKey: '', claudeModel: 'claude-opus-5-6', openaiModel: 'gpt-6.3-astra', claudeEffort: 'high', openaiEffort: 'low', imageModel: 'gpt-image-2.6-flare', projects: [] };
 const IMG = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
 
+const PoseSearch = require('./posesearch.js');
 class Oops extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
 
 /* ---------- settings: kept in the home folder, never in the vault ---------- */
@@ -367,6 +368,17 @@ function saveReference(b) {
   const who = CASTDIR.test(dir) ? String(b.who || '').replace(/[\\/:*?"<>|#^\[\]]/g, '').replace(/^\.+/, '').trim() : ''; if (CASTDIR.test(dir) && !who) throw new Oops('That character has no name yet.');
   for (let v = 1; ; v++) { const rel = `05 References/${who || 'Inbox'}/${clean}${v > 1 ? '-v' + v : ''}${ext}`, full = inVault(p, rel); if (fs.existsSync(full)) continue; fs.mkdirSync(path.dirname(full), { recursive: true }); writeSafe(full, data); return { path: rel }; }
 }
+// An established pose. Its picture goes in the catalog folder, sorted by category.
+const POSES = '05 References/Poses';
+function savePose(b) {
+  const p = project(b.p), safe = s => String(s || '').replace(/[\\/:*?"<>|#^\[\]]/g, '').replace(/^\.+|\.+$/g, '').trim().slice(0, 70), g = safe(b.group), n = safe(b.name); if (!g || !n) throw new Oops('Give the pose a name and a category.');
+  const data = Buffer.from(b.b64 || '', 'base64'); if (data[0] !== 0xff || data[1] !== 0xd8) throw new Oops('That picture could not be saved.');
+  for (let v = 1; ; v++) { const rel = `${POSES}/${g}/${n}${v > 1 ? '-v' + v : ''}.jpg`, full = inVault(p, rel, ['.jpg']); if (fs.existsSync(full)) continue; fs.mkdirSync(path.dirname(full), { recursive: true }); writeSafe(full, data); return { path: rel }; }
+}
+function archivePose(b) {
+  const p = project(b.p), rel = path.posix.normalize(String(b.path || '')); if (!rel.startsWith(POSES + '/')) throw new Oops('That picture is not in the pose catalog.'); const from = inVault(p, rel, Object.keys(IMG)), ext = path.extname(rel), stem = path.basename(rel, ext);
+  for (let v = 1; ; v++) { const to = inVault(p, `99 Archive/Poses/${stem}${v > 1 ? '-v' + v : ''}${ext}`, Object.keys(IMG)); if (fs.existsSync(to)) continue; fs.mkdirSync(path.dirname(to), { recursive: true }); fs.renameSync(from, to); if (b.text?.trim()) { const n = to.slice(0, -ext.length) + '.md'; writeSafe(fs.existsSync(n) ? n.replace(/\.md$/, ` ${Date.now()}.md`) : n, String(b.text).split(`${rel}|`).join(`${path.basename(to)}|`) + '\n'); } return {}; }
+}
 async function speak(b) {
   const p = project(b.p), dir = epDir(b); if (!/^[A-Za-z0-9]{10,40}$/.test(b.voice || '')) throw new Oops('Choose an approved voice first.');
   if (!/^\d{2}$/.test(b.panel || '') || !b.text?.trim()) throw new Oops('There is no line to record.');
@@ -552,6 +564,7 @@ const api = {
   'POST upload': b => { const ext = path.extname(b.name || '').toLowerCase(); if (!IMG[ext]) throw new Oops('Choose a PNG, JPG, WebP or GIF image.'); return saveImage(project(b.p), b.stem || path.basename(b.name, ext), ext, Buffer.from(b.b64, 'base64')); },
   'POST draw': draw,
   'POST picture': makePicture, 'POST addpicture': addPicture, 'POST approvepicture': approvePicture, 'POST savereference': saveReference, 'POST speak': speak, 'POST handoff': handOff,
+  'POST posesearch': b => PoseSearch.search(b.queries).catch(e => { throw new Oops(e.message); }), 'POST savepose': savePose, 'POST archivepose': archivePose,
   'GET finished': q => ({ panels: finishedPanels(project(q.p)) }), 'POST past': addPast,
   'GET videos': videosFor, 'POST filevideo': fileVideo, 'POST cover': saveCover,
   'POST newseries': newSeries, 'POST setup': setUp, 'POST sources': saveSources,
@@ -568,7 +581,7 @@ const api = {
   'GET thread': q => { try { return JSON.parse(fs.readFileSync(threadFile(project(q.p)), 'utf8')); } catch (e) { if (e instanceof Oops) throw e; return { messages: [] }; } },
   'POST thread': b => { const f = threadFile(project(b.p)); if (b.archive && fs.existsSync(f)) fs.renameSync(f, f.replace('.json', `-${Date.now()}.json`)); else writeSafe(f, JSON.stringify({ messages: b.messages }), 0o600); backupSoon(project(b.p)); return {}; }
 };
-const STATIC = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/pages.js': ['pages.js', 'text/javascript'], '/series.js': ['series.js', 'text/javascript'], '/production.js': ['production.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/cast.js': ['cast.js', 'text/javascript'], '/book.js': ['book.js', 'text/javascript'], '/fixes.js': ['fixes.js', 'text/javascript'], '/fonts/book.woff2': ['fonts/book.woff2', 'font/woff2'], '/fonts/book-italic.woff2': ['fonts/book-italic.woff2', 'font/woff2'], '/layers.js': ['layers.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/fonts/title.woff2': ['fonts/title.woff2', 'font/woff2'], '/fonts/label.woff2': ['fonts/label.woff2', 'font/woff2'], '/fonts/ui.woff2': ['fonts/ui.woff2', 'font/woff2'], '/fonts/display.woff2': ['fonts/display.woff2', 'font/woff2'], '/fonts/script.woff2': ['fonts/script.woff2', 'font/woff2'], '/icon.png': ['icon.png', 'image/png'] };
+const STATIC = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/pages.js': ['pages.js', 'text/javascript'], '/series.js': ['series.js', 'text/javascript'], '/production.js': ['production.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/cast.js': ['cast.js', 'text/javascript'], '/book.js': ['book.js', 'text/javascript'], '/poses.js': ['poses.js', 'text/javascript'], '/fixes.js': ['fixes.js', 'text/javascript'], '/fonts/book.woff2': ['fonts/book.woff2', 'font/woff2'], '/fonts/book-italic.woff2': ['fonts/book-italic.woff2', 'font/woff2'], '/layers.js': ['layers.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/fonts/title.woff2': ['fonts/title.woff2', 'font/woff2'], '/fonts/label.woff2': ['fonts/label.woff2', 'font/woff2'], '/fonts/ui.woff2': ['fonts/ui.woff2', 'font/woff2'], '/fonts/display.woff2': ['fonts/display.woff2', 'font/woff2'], '/fonts/script.woff2': ['fonts/script.woff2', 'font/woff2'], '/icon.png': ['icon.png', 'image/png'] };
 function body(req) {
   return new Promise((ok, no) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > 90e6) { no(new Oops('That file is too large. The limit is about 60 MB.', 413)); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch { no(new Oops('Bad request.')); } }); req.on('error', no); });
 }
@@ -595,6 +608,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { ...head, 'content-length': data.length });
       return res.end(data);
     }
+    if (name === 'poseimage' && req.method === 'GET') { try { const x = await PoseSearch.image(String(q.u || '')); res.writeHead(200, { 'content-type': x.type, 'content-length': x.data.length, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" }); return res.end(x.data); } catch (e) { return reply(404, { error: e.message }); } }
     // Videos are read from the disk in pieces, so a long one starts at once and can be skipped through.
     if (name === 'video' && req.method === 'GET') {
       const f = (q.root === 'media' ? inMedia : inVault)(project(q.p), q.path, VIDEO); if (!fs.existsSync(f)) return reply(404, { error: 'Video not found.' });

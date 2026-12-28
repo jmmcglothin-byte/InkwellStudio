@@ -1,5 +1,13 @@
 # Changes
 
+## 1.16.0
+
+- **Find a pose** on every panel and reference image. Claude reads the shot, searches Wikimedia Commons and Openverse for free photos, and shows its best matches with a reason for each. Mirror one if it shows the wrong hand or side.
+- **Poses**: a new page with your catalog of established poses, sorted by category and searchable. Each has a picture, what it shows, its source and where it was used. It is saved in the vault as one note, Pose Catalog, with the pictures beside it.
+- Poses can also come from your own approved art or from this computer.
+- ChatGPT is told to use a pose for the body position only. After the drawing it was chosen for, it is left out, so the art style can't drift toward a photo.
+- Only plain search words are sent to the photo libraries. Character names are taken out first.
+
 ## 1.15.0
 
 - **Already exists** on every new reference image. Tick it and nothing is drawn. Choose one or more pictures from your finished panels or your vault, or add one from your computer.

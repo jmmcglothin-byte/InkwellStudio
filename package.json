@@ -1,7 +1,7 @@
 {
   "name": "inkwell-studio",
   "productName": "Inkwell Studio",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "description": "A desktop studio for making graphic novels from an Obsidian vault, with Claude and ChatGPT.",
   "author": "jmmcglothin-byte",
   "license": "UNLICENSED",
@@ -18,7 +18,7 @@
   "build": {
     "appId": "com.jmmcglothin.inkwellstudio",
     "productName": "Inkwell Studio",
-    "files": ["server.js", "plans.js", "cover.js", "desktop/**", "public/**"],
+    "files": ["server.js", "plans.js", "cover.js", "posesearch.js", "desktop/**", "public/**"],
     "directories": { "buildResources": "build" },
     "win": { "target": "nsis", "icon": "build/icon.ico" },
     "nsis": {
