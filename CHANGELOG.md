@@ -1,5 +1,13 @@
 # Changes
 
+## 1.11.0
+
+- New Characters tab. ChatGPT builds a character with you through nine short rounds of multiple-choice questions, and recommends an answer to each with its reason. Choose one, several or all of the options, or write your own.
+- Hand the rest over at any point: ChatGPT keeps your choices, answers what is left and writes the character file.
+- Claude checks each file against the story notes, the timeline and the other characters.
+- Approved characters are saved to the vault in the same format as the existing ones, and the cast index is updated. Characters the index mentions but who have no file yet are listed, ready to build.
+- Scripts and shot lists now read the notes of every character they name.
+
 ## 1.10.0
 
 - ChatGPT has full creative freedom when it plans and writes. It makes the story decisions itself, within the story facts, finished episodes and the timeline, and shows what it chose and why. You can change any of them, or turn this off on the Series plan tab to be asked instead.
