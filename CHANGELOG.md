@@ -1,5 +1,9 @@
 # Changes
 
+## 2.0.1
+
+- The picture behind the Spatial look now uses finished panels saved in your vault, instead of a cover whose lettering showed through.
+
 ## 2.0.0
 
 - **Two new looks, each in light and dark.** Spatial has see-through glass panels floating over your own finished art, which follows the episode you are working on. Neomorphism has smooth raised and pressed shapes on one soft surface.
