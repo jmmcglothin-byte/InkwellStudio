@@ -1,5 +1,12 @@
 # Changes
 
+## 1.12.0
+
+- Finished characters open as a book: their portrait, everything in their note and full file, and each art sheet beside the chapter it belongs to. The words come straight from the vault and nothing is rewritten.
+- Character panels: ChatGPT draws the portrait, turnaround, expressions, wardrobe, belongings and identifiers for a character. The portrait comes first, and the rest are drawn to match it. Approved panels are saved in the character's own folder, their gallery note and the cast index.
+- The app shows which panels an existing character is still missing.
+- Finished characters are listed near the top, each with their picture.
+
 ## 1.11.0
 
 - New Characters tab. ChatGPT builds a character with you through nine short rounds of multiple-choice questions, and recommends an answer to each with its reason. Choose one, several or all of the options, or write your own.

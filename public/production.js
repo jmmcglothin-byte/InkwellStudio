@@ -747,6 +747,6 @@ const Production = (() => {
   }
   const obsidian = path => 'obsidian://open?path=' + encodeURIComponent(S.proj.vault.replace(/[\\/]$/, '') + (S.proj.vault.includes('\\') ? '\\' + path.replace(/\//g, '\\') : '/' + path));
   const titleOf = k => k.startsWith('gpt') ? `ChatGPT prompt ${k[3]}` : k === 'rules' ? 'Panel Production Rules' : `Claude ${TASKS[+k.slice(2)][0]}`;
-  const planner = SeriesPlan({ openNote: p => openNote(p), pad, clean, busy, draw: () => draw(), note, put, claudeJson, task, story, today, tag, src, fresh, MASTER, get N() { return N; }, get list() { return list; } });
+  const planner = SeriesPlan({ openNote: p => openNote(p), openLook: (...a) => openLook(...a), closeLook: closeReview, editPrompt: t => editPrompt(t), media, get quality() { return quality; }, pad, clean, busy, draw: () => draw(), note, put, claudeJson, task, story, today, tag, src, fresh, MASTER, get N() { return N; }, get list() { return list; } });
   return { cast: () => planner.cast.view(), get ep() { return ep; }, readJson, titleOf, paintCover, sources, src, plan: planner, running: () => busy.size, rules, always: () => task('Always'), load, view, flush, close, align, core: CORE };
 })();

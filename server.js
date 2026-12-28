@@ -308,8 +308,9 @@ async function draw(b) {
 }
 
 /* ---------- series production: files outside the vault, pictures and voices ---------- */
-const SIZES = ['1152x2048', '1440x2560', '2048x1152', '1536x1536'], EPDIR = /^S\d{2}E\d{2,3}$/;
-const epDir = b => { if (!EPDIR.test(b.ep || '')) throw new Oops('That episode is not set up in the app.'); return b.ep; };
+const SIZES = ['1152x2048', '1440x2560', '2048x1152', '1536x1536', '1024x1536', '1536x1024'], EPDIR = /^S\d{2}E\d{2,3}$/, CASTDIR = /^Characters\/[a-z0-9-]{1,60}$/;
+// Pictures belong to an episode, or to a character when they are made on the Characters tab.
+const epDir = b => { if (!EPDIR.test(b.ep || '') && !(b.name || b.title ? CASTDIR.test(b.ep || '') : false)) throw new Oops('That episode is not set up in the app.'); return b.ep; };
 function freshFile(p, stem, ext) {
   for (let v = 1; ; v++) { const rel = `${stem}_v${v}${ext}`, full = inMedia(p, rel); if (!fs.existsSync(full)) { fs.mkdirSync(path.dirname(full), { recursive: true }); return { rel, full }; } }
 }
@@ -349,7 +350,8 @@ function saveReference(b) {
   const p = project(b.p), dir = epDir(b), clean = String(b.title || '').replace(/[\\/:*?"<>|#^\[\]]/g, '').replace(/^\.+/, '').trim().slice(0, 80), ext = path.extname(b.path || '').toLowerCase();
   if (!clean) throw new Oops('Give the reference a name.'); if (!String(b.path).startsWith(`${dir}/Drafts/ref_`)) throw new Oops('Choose one of this reference\'s drafts.');
   const data = fs.readFileSync(inMedia(p, b.path, ['.png', '.jpg', '.jpeg', '.webp']));
-  for (let v = 1; ; v++) { const rel = `05 References/Inbox/${clean}${v > 1 ? '-v' + v : ''}${ext}`, full = inVault(p, rel); if (fs.existsSync(full)) continue; fs.mkdirSync(path.dirname(full), { recursive: true }); writeSafe(full, data); return { path: rel }; }
+  const who = CASTDIR.test(dir) ? String(b.who || '').replace(/[\\/:*?"<>|#^\[\]]/g, '').replace(/^\.+/, '').trim() : ''; if (CASTDIR.test(dir) && !who) throw new Oops('That character has no name yet.');
+  for (let v = 1; ; v++) { const rel = `05 References/${who || 'Inbox'}/${clean}${v > 1 ? '-v' + v : ''}${ext}`, full = inVault(p, rel); if (fs.existsSync(full)) continue; fs.mkdirSync(path.dirname(full), { recursive: true }); writeSafe(full, data); return { path: rel }; }
 }
 async function speak(b) {
   const p = project(b.p), dir = epDir(b); if (!/^[A-Za-z0-9]{10,40}$/.test(b.voice || '')) throw new Oops('Choose an approved voice first.');
@@ -552,7 +554,7 @@ const api = {
   'GET thread': q => { try { return JSON.parse(fs.readFileSync(threadFile(project(q.p)), 'utf8')); } catch (e) { if (e instanceof Oops) throw e; return { messages: [] }; } },
   'POST thread': b => { const f = threadFile(project(b.p)); if (b.archive && fs.existsSync(f)) fs.renameSync(f, f.replace('.json', `-${Date.now()}.json`)); else writeSafe(f, JSON.stringify({ messages: b.messages }), 0o600); backupSoon(project(b.p)); return {}; }
 };
-const STATIC = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/pages.js': ['pages.js', 'text/javascript'], '/series.js': ['series.js', 'text/javascript'], '/production.js': ['production.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/cast.js': ['cast.js', 'text/javascript'], '/layers.js': ['layers.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/fonts/title.woff2': ['fonts/title.woff2', 'font/woff2'], '/fonts/label.woff2': ['fonts/label.woff2', 'font/woff2'], '/fonts/ui.woff2': ['fonts/ui.woff2', 'font/woff2'], '/fonts/display.woff2': ['fonts/display.woff2', 'font/woff2'], '/fonts/script.woff2': ['fonts/script.woff2', 'font/woff2'], '/icon.png': ['icon.png', 'image/png'] };
+const STATIC = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/pages.js': ['pages.js', 'text/javascript'], '/series.js': ['series.js', 'text/javascript'], '/production.js': ['production.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/cast.js': ['cast.js', 'text/javascript'], '/book.js': ['book.js', 'text/javascript'], '/fonts/book.woff2': ['fonts/book.woff2', 'font/woff2'], '/fonts/book-italic.woff2': ['fonts/book-italic.woff2', 'font/woff2'], '/layers.js': ['layers.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/fonts/title.woff2': ['fonts/title.woff2', 'font/woff2'], '/fonts/label.woff2': ['fonts/label.woff2', 'font/woff2'], '/fonts/ui.woff2': ['fonts/ui.woff2', 'font/woff2'], '/fonts/display.woff2': ['fonts/display.woff2', 'font/woff2'], '/fonts/script.woff2': ['fonts/script.woff2', 'font/woff2'], '/icon.png': ['icon.png', 'image/png'] };
 function body(req) {
   return new Promise((ok, no) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > 90e6) { no(new Oops('That file is too large. The limit is about 60 MB.', 413)); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch { no(new Oops('Bad request.')); } }); req.on('error', no); });
 }

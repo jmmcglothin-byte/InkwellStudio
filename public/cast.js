@@ -13,7 +13,7 @@ const CastPlan = X => {
     ['path', 'Their path', 'what changes them, their role in each arc they appear in, their worst choice, and where they are at the end']
   ];
   const all = () => X.st().people ||= {}, key = c => 'cast' + c.id, line = s => String(s || '').replace(/\s*\n\s*/g, ' ').trim(), nameOf = c => c.name || 'New character';
-  let pick = null, first = '', known = '';
+  let pick = null, first = '', known = ''; const NOART = 'No reference art has been approved yet.';
 
   /* ---------- who is already there ---------- */
   const INDEX = '02 Characters/Cast Index.md', finished = () => [...new Set(S.tree.notes.map(n => /^02 Characters\/([^/]+)\/\1\.md$/.exec(n)?.[1]).filter(Boolean))].sort();
@@ -63,13 +63,13 @@ const CastPlan = X => {
   /* ---------- saving ---------- */
   async function approve(c) {
     const name = clean(c.name || ''); if (!name) throw new Error('Give the character a name first.'); if (!whole(c.draft)) throw new Error('The file is missing a part. Every section needs something written in it.');
-    const slug = name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, ''), st = X.st(), dir = `02 Characters/${name}`, short = `${dir}/${name}.md`, full = `${dir}/${slug === name ? `${slug}-File` : slug}.md`, tag = P.tag();
+    const slug = name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, ''), st = X.st(), dir = `02 Characters/${name}`, short = `${dir}/${name}.md`, full = `${dir}/${slug === name ? `${slug}-File` : slug}.md`, tag = P.tag(), facePic = Book.face(name, S.tree.images), gal = Book.need(name, S.tree.notes).find(n => /gallery/i.test(n));
     if (S.tree.notes.includes(short) && st.notes[short] == null) throw new Error(`Your vault already has a character called ${name}. Change the name, or edit that note instead.`);
     const head = (kind) => `---\ntitle: ${name}\ncharacter_id: ${slug.toLowerCase()}\nproject: ${S.proj.name}\nstatus: approved\nversion: "1.0"\nupdated: ${P.today()}\ntags: [${tag}, character, spoilers${kind ? `, ${kind}` : ''}]\n---\n\n# ${name}\n\n`, link = full.split('/').pop().replace(/\.md$/, '');
     await P.put(st, full, `${head()}Only what is marked Public is cleared for viewers.\n\n${c.draft.file}\n`);
-    await P.put(st, short, `${head()}${c.draft.note}\n\n## References and authority\nFull source: [[${link}]].\n\nNo reference art has been approved yet.\n`);
+    await P.put(st, short, `${head()}${facePic ? `![[${facePic}|800]]\n\n` : ''}${c.draft.note}\n\n## References and authority\nFull source: [[${link}]].\n\n${gal ? `[[${Book.stem(gal)}]]` : NOART}\n`);
     if (S.tree.notes.includes(INDEX)) { const n = await api('note', null, { p: S.proj.id, path: INDEX }), t = Series.castAdd(n.text, name, link); if (t !== n.text) { const r = await api('note', { p: S.proj.id, path: INDEX, text: t, mtime: n.mtime }); st.notes[INDEX] = r.mtime; } }
-    c.name = name; c.fixed = true; c.approved = true; c.changed = false; await push(); S.tree = await api('tree', null, { p: S.proj.id }); await load(); P.draw(); toast(`${name} is saved to your vault. Plans and scripts will use them from now on.`);
+    c.name = name; c.fixed = true; c.approved = true; c.changed = false; editing.delete(c.id); await push(); S.tree = await api('tree', null, { p: S.proj.id }); await load(); tools.delete(c.id); books.delete(name); await getBook(name); P.draw(); toast(`${name} is saved to your vault. Next, make their character panels.`);
   }
 
   /* ---------- the tab ---------- */
@@ -78,24 +78,27 @@ const CastPlan = X => {
     const mine = Object.values(all()), cur = all()[pick] || null, done = finished(), left = waiting.filter(w => !started(w.name));
     const row = (t, sub, state, go, on) => btn([t, h('div', { className: 'soft clip' }, sub || ''), h('span', { className: 'state ' + state[0] }, state[1])], go, { 'aria-current': String(on) }), look = id => () => { pick = id; P.draw(); render(); };
     const st = c => busy.has(key(c)) ? ['working', 'ChatGPT is working'] : c.approved && !c.changed ? ['finished', 'Approved'] : c.draft ? ['review', c.unchecked ? 'Draft saved, not checked yet' : 'Ready to review'] : ['review', `Round ${Math.max(1, Object.keys(c.rounds).length)} of ${ROUNDS.length}`];
+    if (shown && $('#dialog').open) queueMicrotask(() => { if (shown && $('#dialog').open) shown(); });
     return h('div', { className: 'notes rulebook' }, h('nav', { className: 'list', 'aria-label': 'Characters' }, btn('New character', look(null), { className: 'main', style: 'margin-bottom:14px;text-align:center;background:var(--cyan);color:#04121a' }),
       mine.some(c => !c.approved || c.changed) && [h('h3', {}, 'Being built'), mine.filter(c => !c.approved || c.changed).map(c => row(nameOf(c), '', st(c), look(c.id), c.id === pick))],
-      left.length > 0 && [h('h3', {}, 'Waiting for a file'), left.map(w => row(w.name, w.role, ['none', 'Not built yet'], async () => { pick = 'w:' + w.name; render(); }, pick === 'w:' + w.name))],
-      done.length > 0 && [h('h3', {}, 'In your vault'), done.map(n => { const c = started(n); return row(n, '', ['finished', 'Has a file'], c ? look(c.id) : () => { pick = 'v:' + n; render(); }, c ? pick === c.id : pick === 'v:' + n); })]),
+      done.length > 0 && [h('h3', {}, 'Finished characters'), done.filter(n => !(started(n)?.changed)).map(n => { const c = started(n), pic = Book.face(n, S.tree.images); return btn([h('span', { className: 'facepic', 'aria-hidden': 'true' }, pic ? h('img', { src: vaultPic(pic), alt: '', loading: 'lazy', decoding: 'async', className: Book.group(pic) === 'portrait' ? '' : 'whole' }) : n[0]), h('span', { className: 'grow' }, n, !pic && h('span', { className: 'state none' }, 'No panels yet'))], c ? look(c.id) : () => { pick = 'v:' + n; render(); }, { className: 'who', 'aria-current': String(c ? pick === c.id : pick === 'v:' + n) }); })],
+      left.length > 0 && [h('h3', {}, 'Waiting for a file'), left.map(w => row(w.name, w.role, ['none', 'Not built yet'], async () => { pick = 'w:' + w.name; render(); }, pick === 'w:' + w.name))]),
       h('div', { className: 'paper scroll' }, cur ? one(cur) : /^w:/.test(pick || '') ? begin(waiting.find(w => 'w:' + w.name === pick)) : /^v:/.test(pick || '') ? inVault(pick.slice(2)) : begin()));
   }
-  const inVault = n => h('div', { className: 'stack' }, h('h1', {}, n), h('p', {}, 'This character already has a file in your vault, and plans and scripts use it.'), h('div', { className: 'row' }, btn('Open the note', () => P.openNote(`02 Characters/${n}/${n}.md`), { className: 'main' })));
+  const inVault = n => bookPage(n);
   function begin(w) {
     return h('div', { className: 'stack' }, h('h1', {}, w ? w.name : 'New character'), h('p', {}, w ? w.role : 'ChatGPT asks multiple-choice questions, one round at a time, and recommends an answer to each. Choose one, several or all of the options, or write your own.'),
       !w && field('Name', h('input', { value: first, oninput: e => first = e.target.value }), 'Optional. Leave it blank and ChatGPT suggests some.'), field('Anything you already know?', h('textarea', { rows: 4, value: known, oninput: e => known = e.target.value }), 'Optional. A look, a role, a feeling, or who they matter to.'),
       h('div', { className: 'row' }, btn('Start the questions', () => { const n = w ? w.name : clean(first); if (n && (started(n) || finished().some(x => x.toLowerCase() === n.toLowerCase()))) throw new Error(`There is already a character called ${n}.`); return start(n, w?.role, known.trim()); }, { className: 'main' })),
       h('p', { className: 'soft' }, `There are ${ROUNDS.length} short rounds: ${ROUNDS.map(r => r[1].toLowerCase()).join(', ')}. You can hand the rest to ChatGPT at any point.`));
   }
+  const tools = new Set();
   function one(c) {
+    if (c.approved && !c.changed && !busy.has(key(c)) && !tools.has(c.id) && finished().includes(c.name)) return bookPage(c.name, c);
     const k = key(c), run = busy.has(k), at = c.at || 'who', here = c.rounds[at], n = ROUNDS.findIndex(r => r[0] === at), draft = at === 'file' && c.draft;
     const bar = h('section', { className: 'track', 'aria-label': 'Character progress' }, h('div', { className: 'row' }, h('b', { className: 'grow' }, draft ? 'Character file' : `Round ${n + 1} of ${ROUNDS.length}: ${ROUNDS[n][1]}`), h('span', { className: 'soft' }, `${ROUNDS.filter(([x]) => c.rounds[x]?.questions.every(answered)).length} rounds answered`)),
       h('div', { className: 'segs' }, [...ROUNDS.map(([x, t]) => [x, t, c.rounds[x] ? c.rounds[x].questions.every(answered) ? 'finished' : 'review' : 'begun']), ['file', 'Character file', c.draft ? c.approved && !c.changed ? 'finished' : 'review' : 'begun']].map(([x, t, s]) => c.rounds[x] || x === 'file' && c.draft ? h('button', { type: 'button', className: `seg ${s}${x === at ? ' here' : ''}`, title: t, 'aria-label': t, onclick: act(async () => { c.at = x; touch(); render(); }) }) : h('span', { className: `seg ${s}`, title: t }))));
-    return h('div', { className: 'stack' }, h('h1', {}, nameOf(c)), c.role && h('p', { className: 'soft', style: 'margin:0' }, c.role), bar, wait(k), draft ? file(c, run) : here ? round(c, at, here, run) : !run && h('div', {}, btn('Get the questions', () => open(c, at), { className: 'main' })));
+    return h('div', { className: 'stack' }, h('div', { className: 'row' }, h('h1', { className: 'grow' }, nameOf(c)), tools.has(c.id) && c.approved && !c.changed && btn('Back to the book', () => { tools.delete(c.id); render(); })), c.role && h('p', { className: 'soft', style: 'margin:0' }, c.role), bar, wait(k), draft ? file(c, run) : here ? round(c, at, here, run) : !run && h('div', {}, btn('Get the questions', () => open(c, at), { className: 'main' })));
   }
   function round(c, k, r, run) {
     const save = () => { if (c.draft) c.stale = true; touch(); }, open_ = r.questions.filter(q => !answered(q)), nk = next(c), i = ROUNDS.findIndex(x => x[0] === k), after = ROUNDS[i + 1]?.[0];
@@ -119,10 +122,92 @@ const CastPlan = X => {
     return h('div', { className: 'stack' }, c.problems?.length > 0 && h('div', { className: 'issues' }, h('b', {}, 'Claude still has questions about these'), h('ul', {}, c.problems.map(x => h('li', {}, x))), h('div', { style: 'margin-top:12px' }, btn('Let ChatGPT fix these', () => build(c, `Fix these problems:\n${c.problems.join('\n')}`), { disabled: run }))),
       !run && c.unchecked && h('div', { className: 'issues' }, h('b', {}, 'Claude hasn’t finished checking this draft'), h('p', {}, 'The draft is saved. You can read and edit it now, or have it written and checked again.'), btn('Write and check it again', () => build(c), { className: 'main' })),
       field('Name', h('input', { value: c.name, disabled: run || c.approved, oninput: e => { c.name = e.target.value; c.fixed = true; change(); } }), c.approved && 'To rename a saved character, rename the notes in Obsidian.'),
-      h('div', { className: 'row' }, h('h2', { className: 'grow' }, 'Production note'), btn(ed ? 'Done editing' : 'Edit', () => { ed ? editing.delete(c.id) : editing.add(c.id); render(); }, { disabled: run })), ed ? h('textarea', { rows: 16, 'aria-label': 'Production note', value: d.note, oninput: e => { d.note = e.target.value; change(); } }) : h('div', { className: 'read' }, md(d.note)),
-      h('h2', {}, 'Full character file'), ed ? h('textarea', { rows: 30, 'aria-label': 'Full character file', value: d.file, oninput: e => { d.file = e.target.value; change(); } }) : h('div', { className: 'read' }, md(d.file)),
+      h('div', { className: 'row' }, h('h2', { className: 'grow' }, ed ? 'Production note' : 'Read it through'), btn(ed ? 'Done editing' : 'Edit', () => { ed ? editing.delete(c.id) : editing.add(c.id); render(); }, { disabled: run })),
+      ed ? [h('textarea', { rows: 16, 'aria-label': 'Production note', value: d.note, oninput: e => { d.note = e.target.value; change(); } }), h('h2', {}, 'Full character file'), h('textarea', { rows: 30, 'aria-label': 'Full character file', value: d.file, oninput: e => { d.file = e.target.value; change(); } })] : pages(draftBook(c)),
       field('Ask ChatGPT to change something', h('textarea', { rows: 2, value: c.ask || '', oninput: e => { c.ask = e.target.value; touch(); } })),
       h('div', { className: 'row' }, btn('Send to ChatGPT', () => { if (!(c.ask || '').trim()) throw new Error('Say what to change first.'); return build(c, c.ask.trim()); }, { disabled: run }), btn(c.approved ? 'Save changes to vault' : 'Approve and save to vault', async () => { if (c.unchecked && !await confirmBox('Approve without Claude’s check?', 'Claude hasn’t finished checking this character for contradictions.', 'Approve anyway')) return; if (c.problems?.length && !await confirmBox('Approve with open questions?', c.problems.join(' '), 'Approve anyway')) return; await approve(c); }, { className: 'main', disabled: run })));
+  }
+
+  /* ---------- the book: a finished character's notes and art on one page ---------- */
+  const books = new Map(); let shown = null;
+  const vaultPic = path => '/api/image?' + new URLSearchParams({ p: S.proj.id, path }), bid = n => S.proj.id + '/' + n;
+  async function getBook(n) {
+    const tree = S.tree, read = {}; for (const f of Book.need(n, tree.notes)) read[f] = await P.note(f);
+    const was = books.get(bid(n)), mark = JSON.stringify(read) + tree.images.filter(i => i.includes(`/${n}/`)).join(); books.set(bid(n), { tree, mark, book: Book.make(n, tree.notes, tree.images, read) }); return !was || was.mark !== mark;
+  }
+  // Edits made in Obsidian show up the next time the app looks at the vault.
+  function bookOf(n) { const b = books.get(bid(n)); if (!b || b.tree !== S.tree && !b.loading) { if (b) b.loading = true; getBook(n).then(changed => { if (changed && S.view === 'cast') P.draw(); }).catch(e => { if (b) b.loading = false; toast(e.message, true); }); } return b?.book; }
+  const draftBook = c => { const n = clean(c.name || '') || 'New character', a = `02 Characters/${n}/${n}.md`, b = `02 Characters/${n}/File.md`; return Book.make(n, [a, b], S.tree.images, { [a]: c.draft.note, [b]: c.draft.file }); };
+  // A heading inside a chapter sits beside its text, like the side notes in a printed book.
+  function prose(text) { const out = []; for (const el of md(text)) { if (/^H[34]$/.test(el.tagName)) out.push(h('section', { className: 'passage' }, el, h('div', {}))); else if (out.length && out[out.length - 1].className === 'passage') out[out.length - 1].lastChild.append(el); else out.push(el); } return out; }
+  const pic = (a, cls, go) => h('button', { type: 'button', className: cls, onclick: go, 'aria-label': `See ${a.title} at full size` }, h('img', { src: vaultPic(a.path), alt: a.title, decoding: 'async' }));
+  function gallery(b, a) {
+    const at = b.art.indexOf(a), go = n => gallery(b, b.art[(n + b.art.length) % b.art.length]);
+    show(null); P.openLook(h('a', { href: vaultPic(a.path), target: '_blank', title: 'Open at full size' }, h('img', { className: 'huge fit', src: vaultPic(a.path), alt: a.title })), h('div', { className: 'stack side' }, h('div', { className: 'row' }, h('h2', { className: 'grow' }, a.title), btn('Close', P.closeLook)), a.about && h('p', {}, a.about), h('p', { className: 'soft' }, `${at + 1} of ${b.art.length}`), b.art.length > 1 && h('div', { className: 'row' }, btn('Previous', () => go(at - 1)), btn('Next', () => go(at + 1)))));
+  }
+  function pages(b, c, top) {
+    const hero = b.art.find(a => a.path === b.hero), jump = i => { const el = document.getElementById('chapter-' + i); el?.scrollIntoView(); };
+    const parts = []; b.chapters.forEach((x, i) => { const l = parts[parts.length - 1]; if (l && l.who === x.who) l.list.push([x, i]); else parts.push({ who: x.who, list: [[x, i]] }); });
+    return h('article', { className: 'book' }, h('div', { className: 'opening' + (hero ? '' : ' plain') }, hero && pic(hero, 'hero', () => gallery(b, hero)), h('div', { className: 'opener' }, h('h1', {}, b.title), top, b.lead && h('div', { className: 'lead' + (/^\p{L}/u.test(b.lead) ? ' cap' : '') }, md(b.lead)))),
+      b.facts && h('section', { className: 'glance' }, h('h2', {}, 'At a glance'), md(b.facts)),
+      c !== false && panelRow(b),
+      b.chapters.length > 3 && h('nav', { className: 'contents', 'aria-label': 'Contents' }, h('h2', {}, 'Contents'), h('div', {}, parts.map(p => h('section', {}, p.who && h('p', { className: 'soft' }, p.who), p.list.map(([x, i]) => btn(x.title, () => jump(i))))))),
+      b.chapters.map((x, i) => h('section', { className: 'chapter', id: 'chapter-' + i }, h('h2', {}, x.title), x.who && h('p', { className: 'soft' }, x.who), x.plates.map(a => h('figure', {}, pic(a, 'plate-art', () => gallery(b, a)), a.about && h('figcaption', {}, a.about))), prose(x.text))),
+      (b.sources || b.intro.length > 0) && h('section', { className: 'colophon' }, h('h2', {}, 'About this file'), md([...b.intro, b.sources].filter(Boolean).join('\n\n'))));
+  }
+  function bookPage(n, c) {
+    const b = bookOf(n); if (!b) return h('p', { className: 'soft', role: 'status' }, 'Opening the file.');
+    return pages(b, null, h('div', { className: 'row' }, btn('Open the note', () => P.openNote(b.short)), b.full && btn('Open the full file', () => P.openNote(b.full)), c && btn('Edit or change', () => { c.at = 'file'; tools.add(c.id); render(); })));
+  }
+
+  /* ---------- character panels: the same set of sheets for everyone ---------- */
+  const PANELS = {
+    portrait: ['Portrait', '1024x1536', 'Face, hair and build. The master for likeness.', 'A finished portrait illustration of this one character, seen from the thighs up, in a place that belongs to them, with dramatic light. Fill the whole image. No lettering except what is written on their clothes.'],
+    turnaround: ['Turnaround', '1536x1024', 'All eight angles, full body.', 'A turnaround sheet of this one character on a plain light background: eight full-body views in 4 columns and 2 rows, in their everyday clothes, feet visible, neutral pose, even light. No lettering except what is written on their clothes.'],
+    expressions: ['Expressions', '1536x1024', 'Twelve faces for acting.', 'An expression sheet of this one character: twelve head close-ups in 4 columns and 3 rows on a plain light background, each a different expression that suits how this character behaves, with a one-word or two-word label under each.'],
+    wardrobe: ['Wardrobe', '1536x1024', 'What they wear, and when.', 'A wardrobe sheet of this one character: eight full-body figures in 4 columns and 2 rows on a plain light background, each in a different outfit from the notes, with a short label under each. Show only outfits that fit the notes. Same face, hair and build every time.'],
+    kit: ['Belongings', '1536x1024', 'What they carry, up close.', 'A belongings sheet for this character: the things they carry and the details of their clothes, each drawn large and separate on a plain light background, with a short label under each.'],
+    marks: ['Identifiers', '1536x1024', 'Scars and marks, up close.', 'A sheet of this character’s scars and other marks: one close-up for each mark in the notes, on the exact side of the body the notes say, with a short label naming the place under each.']
+  };
+  const sheet = (n, k) => ((X.st().sheets ||= {})[n] ||= {})[k] ||= { drafts: [], ask: '' }, akey = (n, k) => `castart/${n}/${k}`, call = n => /^the\s|['’]s\s/i.test(n) ? n : n.split(' ')[0], slugOf = n => n.normalize('NFD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'character';
+  const visible = b => [b.facts, ...b.chapters.filter(x => /audience|production/.test(x.who) || !x.who).map(x => `${x.title}\n${x.text}`)].join('\n\n').replace(/^#+\s*/gm, '').slice(0, 9000);
+  const wanted = b => Object.keys(PANELS).filter(k => k !== 'marks' || Book.GROUPS.marks.test(visible(b)) || sheetHas(b.name, 'marks')), sheetHas = (n, k) => X.st().sheets?.[n]?.[k]?.drafts.length > 0, missing = b => wanted(b).filter(k => !b.art.some(a => a.group === k));
+  const drawIt = (b, k, body) => job(akey(b.name, k), 'castart', async step => { step(`ChatGPT is drawing the ${PANELS[k][0].toLowerCase()}`, 'draw'); const s = sheet(b.name, k), x = await api('picture', { p: S.proj.id, ep: 'Characters/' + slugOf(b.name), name: 'ref_' + k, size: PANELS[k][1], quality: P.quality, ...await body() }); s.drafts.push(x.path); s.see = x.path; s.saved = ''; await push(); })();
+  // Their own approved art sets the likeness. One sheet from another character shows the drawing style and layout only.
+  async function makePanel(b, k) {
+    const own = b.art.filter(a => a.group !== k).sort((x, y) => (y.path === b.hero) - (x.path === b.hero)).slice(0, 4), other = finished().filter(n => n !== b.name).map(n => S.tree.images.filter(i => i.startsWith(`05 References/${n}/`) && i.split('/').length === 3 && !/[-_]r\d+c\d+\./i.test(i)).find(i => Book.group(i) === k)).find(Boolean), refs = [...own.map(a => a.path), ...(other ? [other] : [])].map(path => ({ root: 'vault', path }));
+    return drawIt(b, k, async () => { const rule = k === 'turnaround' ? (/## Required eight-view turnaround\n([^#]*)/.exec((await P.note('06 Production/Workflows/Visual and Anatomy Rules.md')).replace(/\r\n/g, '\n')) || [, ''])[1].trim() : '', style = Series.locks(Series.prompt(P.N.master, 1)).split(/\n\n+/).filter(x => /^STYLE/.test(x)).join('\n\n');
+      return { refs, prompt: `Make ONE character panel for the graphic novel ${S.proj.name.toUpperCase()}. ${PANELS[k][3]} This is a design reference, not a story panel, so ignore any rule about 9:16 framing, camera moves and caption space.\n\nCHARACTER: ${b.title}\n${b.lead}\n\n${visible(b)}\n${rule ? `\n${rule}\n` : ''}\n${own.length ? `Images 1 to ${own.length} are this same character, already approved. Match the face, hair, build, marks and clothes exactly.\n` : ''}${other ? `Image ${refs.length} is a DIFFERENT character. Use it only for the drawing style${k === 'portrait' ? '' : ' and the layout of the sheet'}. Do not copy that person’s face, hair, build, clothes, name or belongings.\n` : ''}\nLeft and right always mean the character’s own left and right. If the character is not human, adapt the sheet to the form the notes describe. If the character is under 18, keep them fully dressed in ordinary clothes for their age, and show marks only on the face, hands or lower arms. Do not add details that the notes don’t mention. No watermarks.\n\n${style}` }; });
+  }
+  const show = fn => { const d = $('#dialog'); shown = fn; if (fn && !d.open) d.addEventListener('close', () => { shown = null; }, { once: true }); };
+  // Approving puts the picture in the character's own folder, their gallery note and the cast index.
+  async function approvePanel(b, k, path) {
+    const n = b.name, s = sheet(n, k), first = call(n), x = await api('savereference', { p: S.proj.id, ep: 'Characters/' + slugOf(n), who: n, title: `${first}-${PANELS[k][0]}`.replace(/\s+/g, '-'), path }), old = s.path, st = X.st(); s.saved = path; s.path = x.path;
+    const change = async (p, fn) => { let c = null; try { c = await api('note', null, { p: S.proj.id, path: p }); } catch (e) { if (e.status !== 404) throw e; } const text = fn(c ? c.text.replace(/\r\n/g, '\n') : ''); if (c && text === c.text.replace(/\r\n/g, '\n')) return; const r = await api('note', { p: S.proj.id, path: p, text: c && c.text.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text, mtime: c ? c.mtime : null }); if (p in st.notes) st.notes[p] = r.mtime; };
+    const taken = S.tree.notes.some(m => m.endsWith(`/${first} Reference Gallery.md`) && !m.startsWith(`05 References/${n}/`)), gal = b.galleries[0] || `05 References/${n}/${taken ? n : first} Reference Gallery.md`, swap = t => old ? t.split(old).join(x.path) : t;
+    await change(gal, t => old && t.includes(old) ? swap(t) : Book.intoGallery(t, first, n, { path: x.path, about: PANELS[k][2] }));
+    await change(b.short, t => { t = swap(t).replace(NOART, `[[${Book.stem(gal)}]]`); return k === 'portrait' && !/!\[\[/.test(t) ? t.replace(/^(# .+\n)/m, `$1\n![[${x.path}|800]]\n`) : t; });
+    if (S.tree.notes.includes(INDEX)) await change(INDEX, t => t.split('\n').map(l => l.includes(`[[${n}]]`) ? l.replace('Not made yet', `[[${Book.stem(gal)}]]`) : l).join('\n'));
+    await push(); S.tree = await api('tree', null, { p: S.proj.id }); await getBook(n);
+  }
+  function panelBox(n, k) {
+    const b = bookOf(n), s = sheet(n, k), run = busy.has(akey(n, k)), sel = s.drafts.includes(s.see) ? s.see : s.drafts[s.drafts.length - 1], [t, , about] = PANELS[k], top = $('#dialog .stack.side')?.scrollTop, noFace = k !== 'portrait' && !b.art.length;
+    show(() => panelBox(n, k));
+    P.openLook(sel ? h('a', { href: P.media(sel), target: '_blank', title: 'Open at full size' }, h('img', { className: 'huge fit', src: P.media(sel), alt: `${n}, ${t}` })) : h('div', { className: 'plate empty' }, 'No image yet'), h('div', { className: 'stack side' }, h('div', { className: 'row' }, h('h2', { className: 'grow' }, t), btn('Close', P.closeLook)), h('p', { className: 'soft' }, `${n}. ${about}`), wait(akey(n, k)),
+      !run && sel && [s.drafts.length > 1 && h('div', { className: 'strip' }, s.drafts.map(d => btn(h('img', { src: P.media(d), alt: Book.stem(d) }), () => { s.see = d; touch(); panelBox(n, k); }, { 'aria-pressed': String(d === sel) }))),
+        s.saved === sel ? h('p', { className: 'good' }, 'Approved and saved to your vault') : h('div', {}, btn('Approve and save to vault', async () => { await approvePanel(b, k, sel); P.closeLook(); P.draw(); toast(`${t} is saved to your vault and added to ${n}’s page`); }, { className: 'main' })),
+        field('Ask for a change', h('textarea', { rows: 3, value: s.ask || '', oninput: e => { s.ask = e.target.value; touch(); } })), h('div', {}, btn('Send to ChatGPT', () => { const x = (s.ask || '').trim(); if (!x) throw new Error('Say what to change first.'); s.ask = ''; return drawIt(b, k, async () => ({ prompt: P.editPrompt(x), refs: [{ root: 'media', path: sel }, ...b.art.filter(a => a.group !== k).slice(0, 4).map(a => ({ root: 'vault', path: a.path }))] })); }))],
+      !run && noFace && h('p', { className: 'issues' }, 'Approve the portrait first, so this panel shows the same person.'),
+      !run && h('div', { className: 'row' }, btn(sel ? 'Make it again from scratch' : 'Make with ChatGPT', () => makePanel(b, k), { className: sel ? '' : 'main', disabled: noFace })), !run && !sel && h('p', { className: 'soft' }, `${cost('Each drawing is')} It is drawn from the notes marked for the audience or for production, so nothing secret goes in.`)), top);
+  }
+  function panelRow(b) {
+    const n = b.name, inVault_ = finished().includes(n); if (!inVault_ && !b.art.length) return null;
+    const need = inVault_ ? missing(b) : [], going = Object.keys(PANELS).some(k => busy.has(akey(n, k))), todo = need.filter(k => !sheetHas(n, k) && !busy.has(akey(n, k))), noFace = !b.art.length;
+    const made = a => { const k = Object.keys(PANELS).find(k => X.st().sheets?.[n]?.[k]?.path === a.path); return k; };
+    return h('section', { className: 'panels' }, h('div', { className: 'row' }, h('h2', { className: 'grow' }, 'Character panels'), !going && todo.length > 0 && btn(noFace ? 'Make the portrait' : `Make ${todo.length === 1 ? 'the missing panel' : `the ${todo.length} missing panels`}`, async () => { const list = noFace ? ['portrait'] : todo; if (list.length > 1 && !await confirmBox(`Make ${list.length} panels?`, `ChatGPT draws ${list.map(k => PANELS[k][0].toLowerCase()).join(', ')}, each in its own new chat. ${cost('Each drawing is')} You approve each one before it is saved.`, 'Make them')) return; for (const k of list) await makePanel(b, k); }, { className: noFace ? 'main' : '' })),
+      noFace && !going && todo.includes('portrait') && h('p', { className: 'soft' }, 'Start with the portrait. Once you approve it, every other panel is drawn to match it.'),
+      h('div', { className: 'sheets' }, b.art.map(a => h('figure', {}, pic(a, 'artcard', () => made(a) ? panelBox(n, made(a)) : gallery(b, a)), h('figcaption', {}, a.title))),
+        need.map(k => { const s = X.st().sheets?.[n]?.[k], run = busy.has(akey(n, k)), d = s?.see; return h('figure', {}, h('button', { type: 'button', className: 'artcard blank' + (d ? ' has' : ''), onclick: act(async () => panelBox(n, k)), 'aria-label': `${PANELS[k][0]}, ${run ? 'being drawn' : d ? 'ready to review' : 'not made yet'}` }, d ? h('img', { src: P.media(d), alt: '' }) : PANELS[k][0]), h('figcaption', {}, d && PANELS[k][0], h('span', { className: 'state ' + (run ? 'working' : d ? 'review' : 'none') }, run ? 'ChatGPT is drawing' : d ? 'Ready to review' : 'Not made yet'))); })));
   }
   return { load, view, ROUNDS };
 };
