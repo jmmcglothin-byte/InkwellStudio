@@ -1,5 +1,12 @@
 # Changes
 
+## 1.13.0
+
+- Claude now suggests a fix for every problem it finds. ChatGPT uses the suggestion or solves it its own way, and Claude checks again, for up to three rounds. This covers series plans, scripts, characters, master plans and new series.
+- You can open a list of what Claude flagged, what it suggested and what ChatGPT did.
+- Anything they can't settle has one button that sends it back to them.
+- Fixed: a decision ChatGPT had made was put back after every correction, so problems with it could never be solved.
+
 ## 1.12.0
 
 - Finished characters open as a book: their portrait, everything in their note and full file, and each art sheet beside the chapter it belongs to. The words come straight from the vault and nothing is rewritten.
