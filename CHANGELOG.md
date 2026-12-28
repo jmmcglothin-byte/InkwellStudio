@@ -1,5 +1,16 @@
 # Changes
 
+## 1.15.0
+
+- **Already exists** on every new reference image. Tick it and nothing is drawn. Choose one or more pictures from your finished panels or your vault, or add one from your computer.
+- When Claude suggests a new reference, it also names existing art that already shows it, and those pictures come first when you choose.
+- Claude now reads the last two episodes' plans before suggesting references, so it no longer asks about details that are already decided.
+- Claude compares every reference request with your approved art and earlier plans before you see it, corrects what differs, and says when existing art is already enough. **Check these against my approved art** does the same for requests you already have.
+- **Second position** for actions that repeat, such as CPR. ChatGPT draws the same moment again with only the action moved, Claude checks the pair, and you see them swap back and forth before approving. Both drawings go in the hand-off folder. Claude suggests it when a panel needs one.
+- **Where We Are**: one page in App Backup that shows each unfinished episode's stage and what is waiting for you, so any Claude chat can pick up from it.
+- Fixed: the list of existing references could be out of date if a picture was added to the vault while the page was open.
+- Claude Instructions for new projects now start with checking the vault for updates before making any suggestion.
+
 ## 1.14.0
 
 - Episodes that carry one of your suggestions are highlighted in the series plan, with a short note saying what you suggested. The note is saved with the plan in your vault and shown when you start the episode.

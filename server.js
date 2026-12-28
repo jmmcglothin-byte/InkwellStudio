@@ -178,10 +178,24 @@ function workingDraft(j) {
   if (q3(j.trans)) L.push(`## Transition plan (${j.transOk ? 'approved' : 'draft'})`, '', q3(j.trans).replace(/^#{1,2} /gm, '### '), '');
   return L.join('\n');
 }
+// One page that says where every unfinished episode stands and what is waiting for the author, so any chat can pick up from it.
+function whereWeAre(p, eps) {
+  const z = n => String(n).padStart(2, '0'), L = [`# Where We Are: ${p.name}`, '', 'Kept up to date by Inkwell Studio. Edits here are overwritten. For a Claude chat: read this first, then the notes it names.', ''], open = eps.filter(x => !x.j.final); if (!open.length) L.push('No episode is in progress in the app.', '');
+  for (const { d, j, at } of open) {
+    const ps = j.panels || [], wait = [], refs = j.refArt || [], lines = ps.filter(x => x.narration), list = xs => xs.map(x => z(x.n)).join(', '), ask = (xs, t) => { if (xs.length) wait.push(`${t}: panel${xs.length > 1 ? 's' : ''} ${list(xs)}`); }, finished = x => x.bg && (!x.front || x.nofg), open1 = refs.filter(r => !r.exists && !r.saved);
+    const stage = !q3(j.script) ? 'Script' : !ps.length ? (j.refs || []).length && !open1.length ? 'Shot list' : 'References' : !ps.every(finished) ? 'Images' : !ps.every(x => x.briefOk) ? 'Briefs' : !lines.every(x => x.pick) ? 'Voices' : !j.transOk ? 'Transitions' : 'Hand-off';
+    if (q3(j.script) && !ps.length) for (const r of open1) wait.push(/DECIDE:/.test(r.desc) ? `Reference “${r.title}” needs a decision: ${r.desc.split(/DECIDE:/)[1].trim().split('\n')[0]}` : (r.drafts || []).length ? `Reference “${r.title}” is ready to review` : `Reference “${r.title}” is not made yet`);
+    if (!ps.length && (j.shotThread || []).some(m => m.who === 'openai')) wait.push('The shot list is waiting for approval'); if (ps.length && q3(j.master) && !j.masterOk) wait.push('The master plan is waiting for approval');
+    ask(ps.filter(x => !x.full && x.drafts?.full?.length), 'Art to review'); ask(ps.filter(x => x.stuck && !x.bg), 'Layers that need a decision'); ask(ps.filter(x => x.passed && !x.bg && !x.stuck), 'Layers to approve'); ask(ps.filter(x => x.two?.see && !x.two.path), 'Second position to review'); ask((j.artAsk || []).map(x => ({ n: x.n })), 'Panels that don’t match'); ask(ps.filter(x => x.brief && !x.briefOk), 'Briefs to approve'); ask(lines.filter(x => (x.takes || []).length && !x.pick), 'Voice takes to pick'); if (q3(j.trans) && !j.transOk) wait.push('The transition plan is waiting for approval'); if ((j.lessons || []).length) wait.push(`${j.lessons.length} lesson${j.lessons.length > 1 ? 's' : ''} to approve`);
+    L.push(`## Season ${j.season}, Episode ${z(j.number)}: ${j.title}`, '', `- **Stage:** ${stage}`, `- **Last changed:** ${at}`, ...(ps.length ? [`- **Panels:** ${ps.filter(finished).length} of ${ps.length} finished`, `- **Briefs approved:** ${ps.filter(x => x.briefOk).length} of ${ps.length}`, `- **Voices picked:** ${lines.filter(x => x.pick).length} of ${lines.length}`] : []), `- **Full copy:** [[${d} Working Draft]]`, '', '**Waiting for the author**', '', ...(wait.length ? wait.map(x => `- ${x.replace(/\s+/g, ' ')}`) : ['- Nothing right now']), '');
+  }
+  return L.join('\n');
+}
 // A readable copy of all work in progress, plus the exact data, kept in the project's own vault.
 function backupProject(p) {
   if (!fs.existsSync(p.vault)) throw new Oops(`Can't find the vault at ${p.vault}.`);
-  if (p.production && p.media && fs.existsSync(p.media)) for (const d of fs.readdirSync(p.media)) { const f = path.join(p.media, d, 'episode.json'); if (!EPDIR.test(d) || !fs.existsSync(f)) continue; const raw = fs.readFileSync(f, 'utf8'); putBackup(p, `${d} Working Draft.md`, workingDraft(JSON.parse(raw))); putBackup(p, `${d}.json`, raw); }
+  const eps = []; if (p.production && p.media && fs.existsSync(p.media)) for (const d of fs.readdirSync(p.media).sort()) { const f = path.join(p.media, d, 'episode.json'); if (!EPDIR.test(d) || !fs.existsSync(f)) continue; const raw = fs.readFileSync(f, 'utf8'); putBackup(p, `${d} Working Draft.md`, workingDraft(JSON.parse(raw))); putBackup(p, `${d}.json`, raw); eps.push({ d, j: JSON.parse(raw), at: new Date(mtime(f)).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) }); }
+  if (p.production) putBackup(p, 'Where We Are.md', whereWeAre(p, eps));
   if (p.production && p.media && fs.existsSync(path.join(p.media, 'series.json'))) putBackup(p, 'Series plan.json', fs.readFileSync(path.join(p.media, 'series.json'), 'utf8'));
   try { const c = JSON.parse(fs.readFileSync(path.join(HOME, `chat-${p.id}.json`), 'utf8')).messages || []; if (c.length) putBackup(p, 'Assistant chat.md', '# Assistant chat\n\nAutomatic copy made by Inkwell Studio. Edits here are overwritten.\n\n' + c.map(m => `## ${{ user: 'Me', claude: 'Claude', openai: 'ChatGPT' }[m.who]}\n\n${m.text || ''}`).join('\n\n') + '\n'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
 }
@@ -314,7 +328,7 @@ const epDir = b => { if (!EPDIR.test(b.ep || '') && !(b.name || b.title ? CASTDI
 function freshFile(p, stem, ext) {
   for (let v = 1; ; v++) { const rel = `${stem}_v${v}${ext}`, full = inMedia(p, rel); if (!fs.existsSync(full)) { fs.mkdirSync(path.dirname(full), { recursive: true }); return { rel, full }; } }
 }
-const KIND = /^(\d{2}_(full|bg|nofg|far|mid|subject|front|midkey|subjectkey|frontkey|room|inside|window|near|insidekey|windowkey|nearkey)|ref_[a-z0-9-]{1,60})$/;
+const KIND = /^(\d{2}_(full|bg|nofg|second|far|mid|subject|front|midkey|subjectkey|frontkey|room|inside|window|near|insidekey|windowkey|nearkey)|ref_[a-z0-9-]{1,60})$/;
 const pictureAt = (p, r) => (r.root === 'media' ? inMedia : inVault)(p, r.path, ['.png', '.jpg', '.jpeg', '.webp']);
 async function makePicture(b) {
   const p = project(b.p), dir = epDir(b); if (!KIND.test(b.name || '')) throw new Oops('Bad picture name.');
@@ -547,7 +561,7 @@ const api = {
   'GET episode': q => {
     const p = project(q.p), d = epDir(q), j = JSON.parse(fs.readFileSync(inMedia(p, `${d}/episode.json`), 'utf8')), drafts = inMedia(p, `${d}/Drafts`);
     // Pictures that finished after the window closed are paid for, so put them back on their panel.
-    if (fs.existsSync(drafts)) for (const f of fs.readdirSync(drafts).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) { const m = /^(\d{2})_(full|bg|nofg|far|midkey|subjectkey|frontkey|room|insidekey|windowkey|nearkey)_v\d+\./.exec(f), x = m && (j.panels || []).find(y => y.n === +m[1]), rel = `${d}/Drafts/${f}`; if (x && !(x.drafts[m[2]] ||= []).includes(rel)) x.drafts[m[2]].push(rel); const g = /^ref_(.+)_v\d+\./.exec(f), y = g && (j.refArt || []).find(z => z.slug === g[1]); if (y && !y.drafts.includes(rel)) y.drafts.push(rel); }
+    if (fs.existsSync(drafts)) for (const f of fs.readdirSync(drafts).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) { const m = /^(\d{2})_(full|bg|nofg|second|far|midkey|subjectkey|frontkey|room|insidekey|windowkey|nearkey)_v\d+\./.exec(f), x = m && (j.panels || []).find(y => y.n === +m[1]), rel = `${d}/Drafts/${f}`; if (x && !(x.drafts[m[2]] ||= []).includes(rel)) x.drafts[m[2]].push(rel); const g = /^ref_(.+)_v\d+\./.exec(f), y = g && (j.refArt || []).find(z => z.slug === g[1]); if (y && !y.drafts.includes(rel)) y.drafts.push(rel); }
     return j;
   },
   'POST episode': b => { const p = project(b.p), f = inMedia(p, `${epDir(b)}/episode.json`); if (b.create && fs.existsSync(f)) throw new Oops('That episode is already in the app.', 409); fs.mkdirSync(path.dirname(f), { recursive: true }); writeSafe(f, JSON.stringify(b.data, null, 1)); backupSoon(p); return {}; },
