@@ -1,5 +1,16 @@
 # Changes
 
+## 2.1.0
+
+- Hard panels now start with a black-and-white construction sketch. It settles the camera, bodies, hands and points of contact before any finished art is drawn.
+- Approve, reject or change a sketch. Every version is kept. A separate close-up of the hands is there when you need one.
+- The approved sketch is locked and leads the final art. Claude compares the two and shows every difference it finds.
+- See the sketch and the final art side by side, or lay one over the other.
+- Clear statuses: Sketch Needed, Sketch In Review, Sketch Approved, Final Art In Review, Final Art Approved.
+- Final art is drawn one panel at a time and waits for your approval. You can switch this off on the Images step.
+- Save an approved sketch to the pose catalog, for the body position only.
+- Sketches and a note about them are saved with the episode in your vault. Finished panels stay as they are.
+
 ## 2.0.1
 
 - The picture behind the Spatial look now uses finished panels saved in your vault, instead of a cover whose lettering showed through.
