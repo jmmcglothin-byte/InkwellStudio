@@ -1,5 +1,9 @@
 # Changes
 
+## 2.2.2
+
+- Decisions passed on from a chat now count when the app's window is hidden or minimized. Before, a question could close without its answer being saved.
+
 ## 2.2.1
 
 - A sketch plan can no longer go missing without a word. If Claude's plan can't be read, the panel's history says so.
