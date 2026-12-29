@@ -1,5 +1,12 @@
 # Changes
 
+## 2.2.0
+
+- New Claude connector. Claude can see your progress, show you sketches and art in a chat, start and change drawings, and pass on your decisions. Turn it on in Settings, then save and install the connector once. It needs no key.
+- Approvals from a chat need your own words, which are kept in the panel's history. Claude can't see or fill in keys.
+- Sketch plans now settle the arm path, thumb side, visible fingers and size of every hand.
+- Closing a panel window quickly no longer leaves the next one cut off.
+
 ## 2.1.0
 
 - Hard panels now start with a black-and-white construction sketch. It settles the camera, bodies, hands and points of contact before any finished art is drawn.

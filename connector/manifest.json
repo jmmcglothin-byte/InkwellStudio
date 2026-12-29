@@ -1,0 +1,82 @@
+{
+  "manifest_version": "0.3",
+  "name": "inkwell-studio",
+  "display_name": "Inkwell Studio",
+  "version": "1.0.0",
+  "description": "Lets Claude see and run your Inkwell Studio production on this computer.",
+  "long_description": "See where each episode stands, look at sketches and finished art, start and change drawings, and pass on your decisions from a chat. Inkwell Studio must be open, with Claude connector turned on in its Settings. No keys, no extra cost, and nothing leaves your computer except what you see in the chat.",
+  "author": {
+    "name": "Inkwell Studio"
+  },
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/index.js"
+      ],
+      "env": {}
+    }
+  },
+  "tools": [
+    {
+      "name": "inkwell_status",
+      "description": "See where production stands"
+    },
+    {
+      "name": "inkwell_start",
+      "description": "Open Inkwell Studio"
+    },
+    {
+      "name": "inkwell_open",
+      "description": "Go to a project, episode or step"
+    },
+    {
+      "name": "inkwell_panel",
+      "description": "Read one panel"
+    },
+    {
+      "name": "inkwell_picture",
+      "description": "Look at a picture"
+    },
+    {
+      "name": "inkwell_panel_action",
+      "description": "Work on a panel"
+    },
+    {
+      "name": "inkwell_sketch_all",
+      "description": "Sketch every panel that needs it"
+    },
+    {
+      "name": "inkwell_approve",
+      "description": "Pass on the author’s approval"
+    },
+    {
+      "name": "inkwell_wait",
+      "description": "Wait for running work"
+    },
+    {
+      "name": "inkwell_screen",
+      "description": "Read the screen"
+    },
+    {
+      "name": "inkwell_press",
+      "description": "Press a button"
+    },
+    {
+      "name": "inkwell_type",
+      "description": "Fill in a box or choose from a menu"
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "win32",
+      "darwin"
+    ],
+    "runtimes": {
+      "node": ">=18"
+    }
+  }
+}

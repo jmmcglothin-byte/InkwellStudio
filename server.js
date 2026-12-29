@@ -515,7 +515,16 @@ function handOff(b) {
 }
 
 /* ---------- routes ---------- */
-const publicState = () => ({ projects: config.projects, claudeModel: config.claudeModel, openaiModel: config.openaiModel, claudeEffort: config.claudeEffort, openaiEffort: config.openaiEffort, imageModel: config.imageModel, mode: config.mode, hasClaude: config.mode === 'plan' ? !!Plans.find('claude') : !!config.claudeKey, hasOpenai: config.mode === 'plan' ? !!Plans.find('openai') : !!config.openaiKey, keyClaude: !!config.claudeKey, keyOpenai: !!config.openaiKey, hasEleven: !!config.elevenKey, dataFolder: HOME });
+const publicState = () => ({ projects: config.projects, claudeModel: config.claudeModel, openaiModel: config.openaiModel, claudeEffort: config.claudeEffort, openaiEffort: config.openaiEffort, imageModel: config.imageModel, mode: config.mode, hasClaude: config.mode === 'plan' ? !!Plans.find('claude') : !!config.claudeKey, hasOpenai: config.mode === 'plan' ? !!Plans.find('openai') : !!config.openaiKey, keyClaude: !!config.claudeKey, keyOpenai: !!config.openaiKey, hasEleven: !!config.elevenKey, dataFolder: HOME, control: !!config.control });
+// The connector's requests wait here for the app's window, which does them in front of the author and answers.
+const asked = new Map(), queue = []; let listener = null, heard = 0, askedId = 0;
+function dropCommands() { for (const c of asked.values()) c.end(new Oops('The connector was turned off in Settings.')); if (listener) listener({}); }
+function takeCommand(b) {
+  if (!config.control) throw new Oops('The Claude connector is off. The author can turn it on in Inkwell Studio: Settings, Claude connector.'); if (!/^[a-z_]{2,20}$/.test(b.tool || '')) throw new Oops('Unknown request.');
+  if (!listener && Date.now() - heard > 40000) throw new Oops('The Inkwell Studio window isn’t ready yet. Try again in a few seconds.');
+  return new Promise((ok, no) => { const id = ++askedId, t = setTimeout(() => c.end(new Oops('Inkwell Studio took too long to answer. It may still be working, so check the status before trying again.')), 60000), c = { id, tool: b.tool, args: b.args || {}, end: (e, r) => { clearTimeout(t); asked.delete(id); const i = queue.indexOf(c); if (i >= 0) queue.splice(i, 1); e ? no(e) : ok({ result: r }); } }; asked.set(id, c); queue.push(c); if (listener) listener(null); });
+}
+const nextCommand = () => new Promise(ok => { heard = Date.now(); if (listener) listener({}); const give = x => { clearTimeout(t); if (listener === give) listener = null; heard = Date.now(); if (x) return ok(x); const c = queue.shift(); ok(c ? { id: c.id, tool: c.tool, args: c.args } : {}); }, t = setTimeout(() => give({}), 25000); listener = give; if (queue.length) give(null); });
 const threadFile = p => path.join(HOME, `chat-${p.id}.json`);
 const api = {
   'GET state': publicState,
@@ -526,8 +535,10 @@ const api = {
     if (config.mode === 'plan' && /fable|mythos/i.test(b.claudeModel || '')) throw new Oops('That model can use paid credits instead of your plan. Choose Haiku, Sonnet or Opus.');
     for (const k of ['claudeEffort', 'openaiEffort']) if (Plans.EFFORTS.includes(b[k])) config[k] = b[k];
     for (const k of ['claudeModel', 'openaiModel', 'imageModel']) if (b[k]?.trim?.()) config[k] = b[k].trim();
+    if (typeof b.control === 'boolean') { config.control = b.control; if (!b.control) dropCommands(); }
     saveConfig(); return publicState();
   },
+  'GET hello': () => ({ app: 'Inkwell Studio', version: require('./package.json').version }), 'POST command': takeCommand, 'GET control': nextCommand, 'POST controlled': b => { const c = asked.get(b.id); if (c) c.end(b.error ? new Oops(String(b.error).slice(0, 2000)) : null, b.result); return {}; },
   'GET models': async q => {
     if (config.mode === 'plan') return { models: q.who === 'openai' ? await Plans.codexModels() : [] };
     const who = q.who === 'claude' ? 'claude' : 'openai';
@@ -606,7 +617,7 @@ const api = {
   'GET thread': q => { try { return JSON.parse(fs.readFileSync(threadFile(project(q.p)), 'utf8')); } catch (e) { if (e instanceof Oops) throw e; return { messages: [] }; } },
   'POST thread': b => { const f = threadFile(project(b.p)); if (b.archive && fs.existsSync(f)) fs.renameSync(f, f.replace('.json', `-${Date.now()}.json`)); else writeSafe(f, JSON.stringify({ messages: b.messages }), 0o600); backupSoon(project(b.p)); return {}; }
 };
-const STATIC = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/pages.js': ['pages.js', 'text/javascript'], '/series.js': ['series.js', 'text/javascript'], '/production.js': ['production.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/look.js': ['look.js', 'text/javascript'], '/looks.css': ['looks.css', 'text/css'], '/board.js': ['board.js', 'text/javascript'], '/sketch.js': ['sketch.js', 'text/javascript'], '/cast.js': ['cast.js', 'text/javascript'], '/book.js': ['book.js', 'text/javascript'], '/poses.js': ['poses.js', 'text/javascript'], '/fixes.js': ['fixes.js', 'text/javascript'], '/fonts/book.woff2': ['fonts/book.woff2', 'font/woff2'], '/fonts/book-italic.woff2': ['fonts/book-italic.woff2', 'font/woff2'], '/layers.js': ['layers.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/fonts/title.woff2': ['fonts/title.woff2', 'font/woff2'], '/fonts/label.woff2': ['fonts/label.woff2', 'font/woff2'], '/fonts/ui.woff2': ['fonts/ui.woff2', 'font/woff2'], '/fonts/display.woff2': ['fonts/display.woff2', 'font/woff2'], '/fonts/script.woff2': ['fonts/script.woff2', 'font/woff2'], '/icon.png': ['icon.png', 'image/png'] };
+const STATIC = { '/control.js': ['control.js', 'text/javascript'], '/inkwell-connector.mcpb': ['inkwell-connector.mcpb', 'application/zip'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/pages.js': ['pages.js', 'text/javascript'], '/series.js': ['series.js', 'text/javascript'], '/production.js': ['production.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/look.js': ['look.js', 'text/javascript'], '/looks.css': ['looks.css', 'text/css'], '/board.js': ['board.js', 'text/javascript'], '/sketch.js': ['sketch.js', 'text/javascript'], '/cast.js': ['cast.js', 'text/javascript'], '/book.js': ['book.js', 'text/javascript'], '/poses.js': ['poses.js', 'text/javascript'], '/fixes.js': ['fixes.js', 'text/javascript'], '/fonts/book.woff2': ['fonts/book.woff2', 'font/woff2'], '/fonts/book-italic.woff2': ['fonts/book-italic.woff2', 'font/woff2'], '/layers.js': ['layers.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/fonts/title.woff2': ['fonts/title.woff2', 'font/woff2'], '/fonts/label.woff2': ['fonts/label.woff2', 'font/woff2'], '/fonts/ui.woff2': ['fonts/ui.woff2', 'font/woff2'], '/fonts/display.woff2': ['fonts/display.woff2', 'font/woff2'], '/fonts/script.woff2': ['fonts/script.woff2', 'font/woff2'], '/icon.png': ['icon.png', 'image/png'] };
 function body(req) {
   return new Promise((ok, no) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > 90e6) { no(new Oops('That file is too large. The limit is about 60 MB.', 413)); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch { no(new Oops('Bad request.')); } }); req.on('error', no); });
 }
@@ -618,7 +629,7 @@ const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://localhost'), q = Object.fromEntries(u.searchParams), site = req.headers['sec-fetch-site'];
     if (STATIC[u.pathname] && req.method === 'GET') {
       const [f, t] = STATIC[u.pathname];
-      res.writeHead(200, { 'content-type': /^(font|image)/.test(t) ? t : t + '; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" });
+      res.writeHead(200, { 'content-type': /^(font|image|application\/zip)/.test(t) ? t : t + '; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" });
       return res.end(fs.readFileSync(path.join(__dirname, 'public', f)));
     }
     if (!u.pathname.startsWith('/api/')) return reply(404, { error: 'Not found.' });
