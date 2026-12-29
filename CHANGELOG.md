@@ -1,5 +1,10 @@
 # Changes
 
+## 2.2.1
+
+- A sketch plan can no longer go missing without a word. If Claude's plan can't be read, the panel's history says so.
+- Claude corrects a sketch once at most, and only for mistakes a reader would notice. It respects what you approved in the storyboard.
+
 ## 2.2.0
 
 - New Claude connector. Claude can see your progress, show you sketches and art in a chat, start and change drawings, and pass on your decisions. Turn it on in Settings, then save and install the connector once. It needs no key.

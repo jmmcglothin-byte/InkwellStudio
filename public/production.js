@@ -136,6 +136,8 @@ const Production = (() => {
 - Set closeup to true only when fingers interlock, grip or handle something small.
 - Write plain positive directions. Never use a word the lessons say to leave out.`],
     ['Check a construction sketch', 'Each time ChatGPT draws or changes a sketch.', `- It is a rough structure. Ignore style, likeness, missing detail and missing uniform items.
+- The author approved the storyboard frame. Where the sketch keeps a pose or a hand from that frame, it is right, unless the anatomy is impossible.
+- Send it back only for a mistake a reader would notice in the finished picture: an extra or missing finger, a wrong hand, a broken joint, a wrong position, or contact in the wrong place. Report smaller things without sending it back.
 - Check the camera and framing against the storyboard frame and the shot.
 - Follow every arm from the shoulder to the fingertips, and every leg from the hip to the foot. Joints bend the right way, and lengths match.
 - Name each hand left or right, and check it is the right one. Count its visible fingers, and check that something really hides the others. Check which side the thumb is on, that fingers bend only toward the palm, and the hand's size against the face.
@@ -143,7 +145,7 @@ const Production = (() => {
 - Check proportions between people, and between hands and what they hold.
 - For medical care, check the technique step by step.
 - If the author asked for something, it is right.
-- When something is wrong, write one exact correction in plain positive words that covers every mistake.`],
+- When something is wrong, write one exact correction in plain positive words for the most important mistakes, three at most.`],
     ['Compare final art with its sketch', 'When a finished panel was drawn from an approved sketch.', `- The approved sketch decides the structure. Compare the finished art with it part by part: camera and framing, each body, each arm, each hand and finger, points of contact, and objects.
 - Name every difference in structure, even a small one, and even if the new version also looks correct.
 - A hand that changed sides, a finger that moved, an elbow that bent, or a person who shifted is always a problem.
