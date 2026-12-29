@@ -1,5 +1,14 @@
 # Changes
 
+## 2.1.0
+
+- **Hands are planned before they are drawn.** Claude works out every visible hand: whose it is, right or left, which way it faces, where the thumb goes, what each finger touches and which fingers are hidden. ChatGPT gets that with the storyboard and with the finished panel.
+- The plan follows your approved storyboard frame and pose. If you change a frame, the hands are planned again from the new one. Shots without hands are skipped.
+- Claude checks each finished drawing against the plan. When a hand is wrong, the correction describes the whole hand, not only the mistake.
+- The storyboard names the panels with hands that are easy to draw wrong, and says which pose photo would help.
+- You can read the plan under Shot details. Character art and ordinary comic projects get hand directions too.
+- A new list, **Plan the hands**, is added to Claude Instructions in your vault, where you can change it. Your other instructions stay as they are.
+
 ## 2.0.1
 
 - The picture behind the Spatial look now uses finished panels saved in your vault, instead of a cover whose lettering showed through.

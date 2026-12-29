@@ -232,7 +232,7 @@ const bibleNotes = () => S.proj.production ? Production.core() : S.tree.notes.fi
 async function writePrompt(who, pg, p) {
   S.prompting.add(p); render();
   try {
-    const before = p.prompt, t = await ask(who, [{ who: 'user', text: `Write an image prompt for this panel.\nShot: ${p.shot || 'your choice'}\nAction: ${p.action}\nDialogue, for mood only: ${p.dialogue}\n${before ? `Current prompt to improve: ${before}` : ''}` }], bibleNotes(), 'Reply with only the image prompt, in one paragraph under 150 words. Describe each visible character by their fixed look from the notes, then the setting, camera angle, lighting and mood. No lettering or balloons.');
+    const before = p.prompt, t = await ask(who, [{ who: 'user', text: `Write an image prompt for this panel.\nShot: ${p.shot || 'your choice'}\nAction: ${p.action}\nDialogue, for mood only: ${p.dialogue}\n${before ? `Current prompt to improve: ${before}` : ''}` }], bibleNotes(), 'Reply with only the image prompt, in one paragraph under 200 words. Describe each visible character by their fixed look from the notes, then the setting, camera angle, lighting and mood. No lettering or balloons. ' + Hands.WRITE);
     if (p.prompt !== before) return toast('You edited the prompt in the meantime, so yours was kept.');
     p.prompt = t.trim(); if (S.page === pg) touch(pg); else toast('The page was closed before the prompt was ready, so it was not saved.', true);
   } finally { S.prompting.delete(p); if (S.page === pg) render(); }
