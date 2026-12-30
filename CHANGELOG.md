@@ -1,5 +1,10 @@
 # Changes
 
+## 2.3.0
+
+- Character art now gets clear directions for hands: finger count, thumbs, proportions and which fingers can be seen. This covers portraits, turnarounds, wardrobe and marks, and new character references in an episode.
+- Before the storyboard, Claude names the panels where a photo of the hands would help and describes the photo to find or take. You see it on the storyboard and in the Pose box.
+
 ## 2.2.3
 
 - Objects in finished art now follow your finished episodes and references. A sketch only settles where an object is and how big it is, so its rough shapes no longer replace the real thing.
