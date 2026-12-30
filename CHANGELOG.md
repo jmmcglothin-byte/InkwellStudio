@@ -1,5 +1,10 @@
 # Changes
 
+## 2.3.1
+
+- Faces and hair in finished art now come from your character sheets, never from the rough head in a sketch.
+- Every new drawing is first checked for likeness, with the portraits in view, including the one whose expression fits the moment.
+
 ## 2.3.0
 
 - Character art now gets clear directions for hands: finger count, thumbs, proportions and which fingers can be seen. This covers portraits, turnarounds, wardrobe and marks, and new character references in an episode.

@@ -17,7 +17,8 @@ const Production = (() => {
 - Never change or reword narration.
 - Never settle an open story decision or explain a deliberate mystery. Ask me.
 - Never invent objects, characters or light sources.`],
-    ['Choose references', 'Before ChatGPT draws each panel.', `- Choose only images that help this panel. Usually 4 to 10 is best, because too many can pull the picture in different directions. The limit is 16.
+    ['Choose references', 'Before ChatGPT draws each panel.', `- For every person whose face shows, take the turnaround or neutral portrait, and the portrait whose expression is closest to this moment. List these first.
+- Choose only images that help this panel. Usually 4 to 10 is best, because too many can pull the picture in different directions. The limit is 16.
 - For every person in the shot, include their likeness, and the outfit and equipment that will be visible.
 - Include the place, and any prop the story depends on.
 - Finished panels from any episode are the record of how things look. If one shows the same person, place or object, include it, and prefer the one closest in the story to this panel.
@@ -117,6 +118,8 @@ const Production = (() => {
 - Give one exact change for each frame that needs it, and nothing else.`],
     ['Check a new drawing', 'Each time ChatGPT finishes a panel, before you see it.', `- Look for mistakes, not matters of taste. The author decides those.
 - Look closely at every head, neck, hand and joint. Count the fingers, check which side the thumb is on, and follow each arm back to its shoulder.
+- First ask whether each person is recognizably the same person as in the character references. Compare the shape of the face and jaw, the height of the forehead, the size, shape and spacing of the eyes, the eyebrows, nose and mouth, and the length, volume and outline of the hair, one by one. If a reader could take them for someone else, send it back, and describe the right face feature by feature.
+- Check that both eyes look at what the shot says, are the same size and match the references.
 - Check which hand, side and position the shot and the approved layout ask for.
 - Check every uniform, prop and identifier one by one against the references and the master plan, including which side it is on and how any lettering is spelled.
 - Compare skin, clothing and light colors with the references, and the light direction with the shot.
@@ -151,6 +154,7 @@ const Production = (() => {
 - The sketch only shows where an object is and how big it is. What it is, its shape, its parts and what is inside it come from the finished episodes and the references, even where the sketch or its written instructions show something plainer. Never ask for a familiar object, or anything in it, to be removed or simplified to match the sketch. If it differs from the finished episodes, that is a mistake.
 - Name every difference in structure, even a small one, and even if the new version also looks correct.
 - A hand that changed sides, a finger that moved, an elbow that bent, or a person who shifted is always a problem.
+- A head in the sketch is only a placeholder. It shows where the head is, how it tilts and which way it faces. The shape of the face, jaw, forehead, eyes and mouth, and the length, volume and outline of the hair, come from the character references. When a face or hair looks like the sketch instead of the references, that is a mistake.
 - Clothes, faces, hair, light, color and detail are not in the sketch, so they are never a difference.
 - Sketch lines or guide lines still showing in the finished art are a problem.`],
     ['Compare the whole episode', 'When every panel is approved, before the layers are made.', `- Look at every panel together, in story order, and flag only what clearly doesn't match between panels.
@@ -603,10 +607,12 @@ const Production = (() => {
   })();
   // Claude looks at every new drawing before the author does, and sends real mistakes back, twice at most.
   const TRIES = 2;
+  // Portraits and turnarounds come first, so the check always sees who the person is.
+  const FACE = /expression|portrait|turnaround|360|body|face|head/i, facesFirst = xs => [...xs.filter(x => FACE.test(x.path)), ...xs.filter(x => !FACE.test(x.path))];
   async function inspect(e, p, here, pid, was, asked, only) {
     p.pre = null; const tries = pref('precheck') && !only ? TRIES : 0; if (!tries && !skt.ok(p) && !only) return; const did = [];
     for (let i = 0; ; i++) {
-      here(); say(p, i ? 'Claude is checking the correction' : 'Claude is checking the new drawing'); const cur = p.see, rs = [...skt.refs(p), ...art(p.used || []).slice(0, 8)]; let v, odd = '';
+      here(); say(p, i ? 'Claude is checking the correction' : 'Claude is checking the new drawing'); const cur = p.see, rs = [...skt.refs(p), ...facesFirst(art(p.used || [])).slice(0, 10)]; let v, odd = '';
       try {
         const m = was ? (await measure(was, cur)).text : ''; if (skt.ok(p) && !await sameShape(cur, p.sk.path)) odd = 'The finished art has a different shape from the approved sketch, so its framing changed.';
         v = await claudeJson(`CHECK A NEW DRAWING of panel ${pad(p.n)}, before the author sees it. Image 1 is the new drawing. ${rs.map((r, k) => `Image ${k + 2} is ${r.board || r.sketch ? skt.kind(r) : `the reference ${name(r)}${r.for ? `, for ${r.for}` : ''}`}.`).join(' ')}\n\n${task('Check a new drawing')}${skt.facts(p)}\n\nSHOT\n${info(p)}${p.frame?.ok && p.frame.asks?.length ? `\nChanged by the author in the storyboard, so this wins: ${p.frame.asks.join(' ')}` : ''}\n\n${planPart(e, p)}${Series.locks(Series.prompt(N.master, 1))}${asked ? `\n\nTHE AUTHOR ASKED FOR THIS CHANGE, so it must be there, and it is right\n${asked}` : ''}${(p.asks || []).length ? `\n\nEARLIER CHANGES THE AUTHOR ASKED FOR, which are right\n${p.asks.join('\n')}` : ''}${m ? `\n\nMeasured against the picture before: ${m}` : ''}${did.length ? `\n\nALREADY SENT BACK FOR\n${did.join('\n')}` : ''}\n\nReturn: {"verdict":"pass or fix","problems":["short"],"fix_prompt":"if fix: exactly what to change in Image 1"}`, await Promise.all([{ path: cur }, ...rs].map(small)));
