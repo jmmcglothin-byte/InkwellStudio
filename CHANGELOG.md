@@ -1,5 +1,10 @@
 # Changes
 
+## 2.3.2
+
+- You can now add your own picture as a panel's second position. Before, only finished art could take one.
+- Both places also have a menu of the pictures in your vault's Inbox folder, so a picture saved there can be added without finding the file. Your vault's copy stays where it is.
+
 ## 2.3.1
 
 - Faces and hair in finished art now come from your character sheets, never from the rough head in a sketch.

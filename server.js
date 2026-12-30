@@ -363,9 +363,11 @@ async function makePicture(b) {
   } catch (e) { if (e.name === 'TimeoutError') throw new Oops('The picture took more than five minutes, so the app stopped waiting. It may still be billed.', 504); throw e; }
 }
 function addPicture(b) {
-  const p = project(b.p), dir = epDir(b), ext = path.extname(b.file || '').toLowerCase(); if (!KIND.test(b.name || '')) throw new Oops('Bad picture name.');
-  if (!['.png', '.jpg', '.jpeg', '.webp'].includes(ext)) throw new Oops('Choose a PNG, JPG or WebP image.');
-  const { rel, full } = freshFile(p, `${dir}/Drafts/${b.name}`, ext); writeSafe(full, Buffer.from(b.b64, 'base64')); return { path: rel };
+  const p = project(b.p), dir = epDir(b), kinds = ['.png', '.jpg', '.jpeg', '.webp'], ext = path.extname(b.from || b.file || '').toLowerCase(); if (!KIND.test(b.name || '')) throw new Oops('Bad picture name.');
+  if (!kinds.includes(ext)) throw new Oops('Choose a PNG, JPG or WebP image.');
+  // A picture from the vault is copied. The one in the vault stays where it is.
+  const own = b.from && inVault(p, b.from, kinds); if (own && !fs.existsSync(own)) throw new Oops('That picture is no longer in the vault.', 404);
+  const { rel, full } = freshFile(p, `${dir}/Drafts/${b.name}`, ext); writeSafe(full, own ? fs.readFileSync(own) : Buffer.from(b.b64, 'base64')); return { path: rel };
 }
 // The approved picture is a labelled copy. Every draft stays in the Drafts folder.
 function approvePicture(b) {
