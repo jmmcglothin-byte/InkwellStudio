@@ -132,6 +132,7 @@ const Production = (() => {
 - Size: an open hand is about as long as that person's face from chin to hairline.
 - Contact: exactly what touches what, and where.
 - Continuity: only what earlier approved panels already fixed, such as sides, injuries, furniture and which hand holds an object.
+- An object that finished episodes already showed keeps its exact shape, parts and contents. Name them, and leave out simple stand-in shapes.
 - Medical care follows correct technique. For CPR, the rescuer kneels close beside the chest, with the shoulders directly over the hands, both elbows straight, the heel of one hand on the lower half of the breastbone, the other hand on top, and the fingers interlaced and lifted off the ribs.
 - Set closeup to true only when fingers interlock, grip or handle something small.
 - Write plain positive directions. Never use a word the lessons say to leave out.`],
@@ -146,7 +147,8 @@ const Production = (() => {
 - For medical care, check the technique step by step.
 - If the author asked for something, it is right.
 - When something is wrong, write one exact correction in plain positive words for the most important mistakes, three at most.`],
-    ['Compare final art with its sketch', 'When a finished panel was drawn from an approved sketch.', `- The approved sketch decides the structure. Compare the finished art with it part by part: camera and framing, each body, each arm, each hand and finger, points of contact, and objects.
+    ['Compare final art with its sketch', 'When a finished panel was drawn from an approved sketch.', `- The approved sketch decides the structure. Compare the finished art with it part by part: camera and framing, each body, each arm, each hand and finger, points of contact, and the place and size of each object.
+- The sketch only shows where an object is and how big it is. What it is, its shape, its parts and what is inside it come from the finished episodes and the references, even where the sketch or its written instructions show something plainer. Never ask for a familiar object, or anything in it, to be removed or simplified to match the sketch. If it differs from the finished episodes, that is a mistake.
 - Name every difference in structure, even a small one, and even if the new version also looks correct.
 - A hand that changed sides, a finger that moved, an elbow that bent, or a person who shifted is always a problem.
 - Clothes, faces, hair, light, color and detail are not in the sketch, so they are never a difference.

@@ -1,5 +1,9 @@
 # Changes
 
+## 2.2.3
+
+- Objects in finished art now follow your finished episodes and references. A sketch only settles where an object is and how big it is, so its rough shapes no longer replace the real thing.
+
 ## 2.2.2
 
 - Decisions passed on from a chat now count when the app's window is hidden or minimized. Before, a question could close without its answer being saved.
