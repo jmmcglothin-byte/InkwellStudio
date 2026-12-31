@@ -17,6 +17,7 @@ const DEFAULTS = { mode: 'plan', claudeKey: '', openaiKey: '', elevenKey: '', cl
 const IMG = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
 
 const PoseSearch = require('./posesearch.js');
+const Relay = require('./handoff.js');
 class Oops extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
 
 /* ---------- settings: kept in the home folder, never in the vault ---------- */
@@ -528,6 +529,51 @@ function handOff(b) {
   return { folder: path.join(p.media, dir, 'For Claude') };
 }
 
+/* ---------- Production Handoff: the record shared with Dot and Claude ---------- */
+const relays = new Map(), asking = new Map(), tried = new Map(), APPROVED_NOTE = 'Creative Direction/Approved Handoffs.md';
+function relay(id) {
+  const p = project(id); if (!p.production) throw new Oops('Production Handoff works with a production project.');
+  if (!relays.has(id)) { const set = () => config.projects.find(x => x.id === id)?.handoff || {}, r = new Relay.Handoff({ home: path.join(HOME, 'handoff', id), settings: set, after: () => askWaiting(id) }); relays.set(id, r); r.start(); }
+  return relays.get(id);
+}
+const relayState = id => { const r = relay(id), p = project(id), s = r.state(); return { ...s, set: { repo: p.handoff?.repo || '', every: p.handoff?.every || 45, auto: p.handoff?.auto !== false }, asking: [...asking].filter(([, x]) => x === id).map(([k]) => k), trouble: Object.fromEntries([...tried].filter(([, x]) => x.p === id && x.error).map(([, x]) => [x.id, x.error])) }; };
+// Dot answers on the author's ChatGPT plan, with the approved decisions in front of it. The reply is saved as Dot's record, marked with how it came.
+async function askDot(pid, id) {
+  if (config.mode !== 'plan') throw new Oops('Asking Dot from here uses your ChatGPT plan. Switch to it in Settings, or copy the question and paste the reply.');
+  const r = relay(pid), p = project(pid), x = r.one(id); if (x.status === 'conflict') throw new Oops('Settle the two versions first.'); if (x.turn !== 'dot') throw new Oops('This one isn’t waiting for Dot.'); if (asking.has(id)) throw new Oops('Dot is already being asked.');
+  const head = x.heads[0]; asking.set(id, pid); r.version++; tried.set(head, { p: pid, id, at: Date.now() });
+  try {
+    const n = String(x.episode).padStart(2, '0'), plan = walk(p).notes.filter(f => new RegExp(`^04 Episodes/Season 0?${x.season}/Episode 0?0?${x.episode}\\b.*Master Plan\\.md$`, 'i').test(f)).slice(0, 1); let left = 120000;
+    const notes = ['Creative Authority', 'Creative Decisions', 'Visual Direction', 'Narrative Direction', 'Executive Approvals'].map(f => `Creative Direction/${f}.md`).concat(plan).map(f => { try { const t = fs.readFileSync(inVault(p, f, ['.md']), 'utf8').slice(0, left); left -= t.length; return t ? `===== ${f}\n${t}` : ''; } catch { return ''; } }).filter(Boolean);
+    let out = ''; await Plans.codexText({ model: config.openaiModel, effort: config.openaiEffort, system: `${Relay.ASK}\n\nNotes from the vault for Season ${x.season}, Episode ${n}:\n\n${notes.join('\n\n')}`, messages: [{ who: 'user', text: Relay.text(x) }], onText: t => { out += t; }, onNote: () => {} });
+    const a = Relay.parseReply(out); if (!a) throw new Oops('Dot’s reply came back unfinished, so it wasn’t saved. Ask again.');
+    const s = await r.save({ id, by: 'dot', type: a.type, body: a.body, to: a.type === 'decision' ? 'john' : 'claude', via: 'chatgpt-plan', key: `dot-${head}`, expect: head }); tried.delete(head); return s;
+  } catch (e) { tried.set(head, { p: pid, id, at: e.limit?.resetsAt ? e.limit.resetsAt * 1000 + 60000 : 0, error: e.message }); throw e; } finally { asking.delete(id); r.version++; }
+}
+// A question for Dot is asked once by itself. After a limit it waits for the reset; after any other problem it waits for the author.
+async function askWaiting(pid) {
+  const p = config.projects.find(x => x.id === pid); if (!p || !p.handoff?.repo || p.handoff.auto === false || config.mode !== 'plan' || leaving) return;
+  const x = relay(pid).all().find(x => x.turn === 'dot' && x.status !== 'conflict' && !asking.has(x.id) && (!tried.has(x.heads[0]) || tried.get(x.heads[0]).at && tried.get(x.heads[0]).error && Date.now() > tried.get(x.heads[0]).at)); if (x) await askDot(pid, x.id).catch(e => console.error(`Dot couldn't be asked: ${e.message}`));
+}
+const askSoon = pid => setTimeout(() => askWaiting(pid).catch(() => {}), 300);
+// The only place a decision reaches the production notes: the author's own approval, in this app.
+function fileApproval(p, x, d) {
+  const f = inVault(p, APPROVED_NOTE, ['.md']), mark = `<!-- ${d.uid} -->`; let t = ''; try { t = fs.readFileSync(f, 'utf8'); } catch {} if (t.includes(mark)) return;
+  t ||= `---\ntitle: Approved Handoffs\nproject: ${p.name}\ntags: [production, handoff]\n---\n\n# Approved Handoffs\n\nDecisions John approved in Inkwell Studio's Production Handoff. Newest last. Writers only.\n`;
+  fs.mkdirSync(path.dirname(f), { recursive: true }); writeSafe(f, `${t.trimEnd()}\n\n## ${x.title.replace(/[\r\n#]+/g, ' ')}\n\n**Season ${x.season}, Episode ${String(x.episode).padStart(3, '0')}** · ${x.id}, revision ${d.rev} · Directed by ${Relay.NAMES[d.by]}, approved by John ${x.approvedAt.slice(0, 10)}\n${mark}\n\n${d.body.replace(/^(#{1,3}) /gm, '###$1 ')}\n`);
+}
+const relayApi = {
+  'GET relay': q => relayState(q.p), 'GET relayversion': q => { const r = relay(q.p); return { version: r.version, sync: r.sync_ }; },
+  'POST relaysync': async b => { await relay(b.p).sync(); return relayState(b.p); },
+  'POST relayconnect': async b => { const p = project(b.p), r = relay(b.p), repo = await r.connect(b.repo); p.handoff = { ...p.handoff, repo }; saveConfig(); await r.sync(); r.start(); return relayState(b.p); },
+  'POST relayset': b => { const p = project(b.p); p.handoff = { ...p.handoff, ...(Number(b.every) ? { every: Math.max(15, Math.min(3600, Number(b.every))) } : {}), ...(typeof b.auto === 'boolean' ? { auto: b.auto } : {}) }; saveConfig(); relay(b.p).start(); return relayState(b.p); },
+  'POST relaysave': async b => { if (!['question', 'clarification', 'decision', 'implementation'].includes(b.type)) throw new Oops('That is saved another way.'); await relay(b.p).save({ id: b.id, by: b.by, type: b.type, to: b.to, season: b.season, episode: b.episode, title: b.title, body: b.body, writersOnly: !!b.writersOnly, expect: b.expect, key: b.key, via: b.via === 'pasted' ? 'pasted' : 'inkwell' }); askSoon(b.p); return relayState(b.p); },
+  'POST relaychanges': async b => { await relay(b.p).save({ id: b.id, by: 'john', type: 'changes', body: b.body, expect: b.expect }); askSoon(b.p); return relayState(b.p); },
+  'POST relayapprove': async b => { const r = relay(b.p), s = await r.save({ id: b.id, by: 'john', type: 'approval', of: b.of, body: String(b.body || '').slice(0, 2000) }), x = r.one(b.id); let filed = ''; try { fileApproval(project(b.p), x, x.records.find(d => d.uid === b.of)); } catch (e) { filed = `Approved, but the vault note couldn't be written: ${e.message}`; } return { ...relayState(b.p), filed, repeated: !!s.repeated }; },
+  'POST relaysettle': async b => { await relay(b.p).save({ id: b.id, by: 'john', type: 'resolution', pick: b.pick, body: '' }); return relayState(b.p); },
+  'POST relayask': async b => { const r = relay(b.p); r.one(b.id); askDot(b.p, b.id).catch(e => console.error(`Dot couldn't be asked: ${e.message}`)); return relayState(b.p); }
+};
+
 /* ---------- routes ---------- */
 const publicState = () => ({ projects: config.projects, claudeModel: config.claudeModel, openaiModel: config.openaiModel, claudeEffort: config.claudeEffort, openaiEffort: config.openaiEffort, imageModel: config.imageModel, artist: config.artist, comfyUrl: config.comfyUrl, comfyTakes: config.comfyTakes, comfyLoras: config.comfyLoras, mode: config.mode, hasClaude: config.mode === 'plan' ? !!Plans.find('claude') : !!config.claudeKey, hasOpenai: config.mode === 'plan' ? !!Plans.find('openai') : !!config.openaiKey, keyClaude: !!config.claudeKey, keyOpenai: !!config.openaiKey, hasEleven: !!config.elevenKey, dataFolder: HOME, control: !!config.control });
 // The connector's requests wait here for the app's window, which does them in front of the author and answers.
@@ -541,6 +587,7 @@ function takeCommand(b) {
 const nextCommand = () => new Promise(ok => { heard = Date.now(); if (listener) listener({}); const give = x => { clearTimeout(t); if (listener === give) listener = null; heard = Date.now(); if (x) return ok(x); const c = queue.shift(); ok(c ? { id: c.id, tool: c.tool, args: c.args } : {}); }, t = setTimeout(() => give({}), 25000); listener = give; if (queue.length) give(null); });
 const threadFile = p => path.join(HOME, `chat-${p.id}.json`);
 const api = {
+  ...relayApi,
   'GET state': publicState,
   'GET plans': async () => { const safe = f => f().catch(e => ({ found: true, error: e.message })); const [claude, openai] = await Promise.all([safe(async () => { const s = await Plans.claudeStatus(); return s.signedIn && s.byPlan ? { ...s, ...await Plans.claudeUsage() } : s; }), safe(Plans.codexStatus)]); return { claude, openai }; },
   'POST settings': b => {
@@ -636,7 +683,7 @@ const api = {
   'GET thread': q => { try { return JSON.parse(fs.readFileSync(threadFile(project(q.p)), 'utf8')); } catch (e) { if (e instanceof Oops) throw e; return { messages: [] }; } },
   'POST thread': b => { const f = threadFile(project(b.p)); if (b.archive && fs.existsSync(f)) fs.renameSync(f, f.replace('.json', `-${Date.now()}.json`)); else writeSafe(f, JSON.stringify({ messages: b.messages }), 0o600); backupSoon(project(b.p)); return {}; }
 };
-const STATIC = { '/control.js': ['control.js', 'text/javascript'], '/inkwell-connector.mcpb': ['inkwell-connector.mcpb', 'application/zip'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/pages.js': ['pages.js', 'text/javascript'], '/series.js': ['series.js', 'text/javascript'], '/production.js': ['production.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/look.js': ['look.js', 'text/javascript'], '/looks.css': ['looks.css', 'text/css'], '/board.js': ['board.js', 'text/javascript'], '/sketch.js': ['sketch.js', 'text/javascript'], '/cast.js': ['cast.js', 'text/javascript'], '/book.js': ['book.js', 'text/javascript'], '/poses.js': ['poses.js', 'text/javascript'], '/fixes.js': ['fixes.js', 'text/javascript'], '/fonts/book.woff2': ['fonts/book.woff2', 'font/woff2'], '/fonts/book-italic.woff2': ['fonts/book-italic.woff2', 'font/woff2'], '/layers.js': ['layers.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/fonts/title.woff2': ['fonts/title.woff2', 'font/woff2'], '/fonts/label.woff2': ['fonts/label.woff2', 'font/woff2'], '/fonts/ui.woff2': ['fonts/ui.woff2', 'font/woff2'], '/fonts/display.woff2': ['fonts/display.woff2', 'font/woff2'], '/fonts/script.woff2': ['fonts/script.woff2', 'font/woff2'], '/icon.png': ['icon.png', 'image/png'] };
+const STATIC = { '/relay.js': ['relay.js', 'text/javascript'], '/control.js': ['control.js', 'text/javascript'], '/inkwell-connector.mcpb': ['inkwell-connector.mcpb', 'application/zip'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/pages.js': ['pages.js', 'text/javascript'], '/series.js': ['series.js', 'text/javascript'], '/production.js': ['production.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/look.js': ['look.js', 'text/javascript'], '/looks.css': ['looks.css', 'text/css'], '/board.js': ['board.js', 'text/javascript'], '/sketch.js': ['sketch.js', 'text/javascript'], '/cast.js': ['cast.js', 'text/javascript'], '/book.js': ['book.js', 'text/javascript'], '/poses.js': ['poses.js', 'text/javascript'], '/fixes.js': ['fixes.js', 'text/javascript'], '/fonts/book.woff2': ['fonts/book.woff2', 'font/woff2'], '/fonts/book-italic.woff2': ['fonts/book-italic.woff2', 'font/woff2'], '/layers.js': ['layers.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/fonts/title.woff2': ['fonts/title.woff2', 'font/woff2'], '/fonts/label.woff2': ['fonts/label.woff2', 'font/woff2'], '/fonts/ui.woff2': ['fonts/ui.woff2', 'font/woff2'], '/fonts/display.woff2': ['fonts/display.woff2', 'font/woff2'], '/fonts/script.woff2': ['fonts/script.woff2', 'font/woff2'], '/icon.png': ['icon.png', 'image/png'] };
 function body(req) {
   return new Promise((ok, no) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > 90e6) { no(new Oops('That file is too large. The limit is about 60 MB.', 413)); req.destroy(); } else c.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch { no(new Oops('Bad request.')); } }); req.on('error', no); });
 }
@@ -688,9 +735,9 @@ const server = http.createServer(async (req, res) => {
     reply(200, await fn(b));
   } catch (e) {
     if (e.name === 'AbortError') return res.end();
-    if (!(e instanceof Oops || e instanceof Plans.PlanError)) console.error(e);
+    if (!(e instanceof Oops || e instanceof Plans.PlanError || e instanceof Relay.HandoffError)) console.error(e);
     const disk = { EACCES: "This computer didn't let the app use that folder.", EPERM: "This computer didn't let the app use that folder.", ENOSPC: 'The disk is full, so nothing was saved.' }[e.code];
-    reply(e.status || 500, { error: e instanceof Oops || e instanceof Plans.PlanError || e instanceof Comfy.ComfyError ? e.message : disk || `Something went wrong: ${e.message}` });
+    reply(e.status || 500, { error: e instanceof Oops || e instanceof Relay.HandoffError || e instanceof Plans.PlanError || e instanceof Comfy.ComfyError ? e.message : disk || `Something went wrong: ${e.message}` });
   }
 });
 server.requestTimeout = 0;
@@ -700,4 +747,4 @@ const openPage = () => { if (process.env.STUDIO_NO_OPEN) return; const [c, a] = 
 const host = process.parentPort;
 if (host) host.on('message', ({ data: m }) => { let result = null; try { if (m.cmd === 'save') { const r = saveEverything(); result = { saved: r.saved, problems: r.problems }; } if (m.cmd === 'stop') { leaving = true; Plans.stopAll(); result = {}; } } catch (e) { result = { saved: [], problems: [e.message] }; } host.postMessage({ id: m.id, result }); });
 server.on('error', e => { if (host && e.code === 'EADDRINUSE') { host.postMessage({ busy: true }); return setTimeout(() => process.exit(1), 200); } if (e.code === 'EADDRINUSE') { console.log(`The app may already be running. Open ${link}`); openPage(); } else console.error(e.message); setTimeout(() => process.exit(1), 500); });
-server.listen(PORT, '127.0.0.1', () => { const left = Object.keys(pending).length ? commit() : { saved: [], problems: [] }; if (left.saved.length) console.log(`Recovered from last time and saved to the vault: ${left.saved.join(', ')}`); for (const x of left.problems) console.error(`Still waiting to be saved: ${x}`); console.log(`Inkwell Studio is running at ${link}\nKeep this window open while you work. Close it to stop the app.`); if (host) host.postMessage({ ready: true }); openPage(); });
+server.listen(PORT, '127.0.0.1', () => { for (const p of config.projects) if (p.production && p.handoff?.repo) try { relay(p.id); } catch {} const left = Object.keys(pending).length ? commit() : { saved: [], problems: [] }; if (left.saved.length) console.log(`Recovered from last time and saved to the vault: ${left.saved.join(', ')}`); for (const x of left.problems) console.error(`Still waiting to be saved: ${x}`); console.log(`Inkwell Studio is running at ${link}\nKeep this window open while you work. Close it to stop the app.`); if (host) host.postMessage({ ready: true }); openPage(); });

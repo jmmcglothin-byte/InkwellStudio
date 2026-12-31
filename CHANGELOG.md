@@ -1,5 +1,14 @@
 # Changes
 
+## 2.5.0
+
+- New section, Production Handoff: questions, decisions and approvals shared by you, Dot and Claude, one record for everyone.
+- Every save goes out by itself to a private GitHub repository, and changes from the others appear by themselves. The app looks when it opens, when you open the section, before every save, and in the background.
+- It shows Pending sync, Synced, Offline or Conflict. Saves made without a connection wait on this computer, even across a restart.
+- Dot can be asked from inside the app on your ChatGPT plan, and the reply is saved for you. A reply that was cut off is never saved.
+- Only you can approve, and only in this app. Syncing never approves anything, and approved decisions are added to your vault in Creative Direction, Approved Handoffs.
+- Two answers written at the same time are both kept, and you choose one. A public repository is always refused.
+
 ## 2.4.0
 
 - ComfyUI can now draw, on your own computer. Pictures are free, use none of your ChatGPT plan, and usually take well under a minute each. Nothing leaves your computer.
