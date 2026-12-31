@@ -5,7 +5,7 @@ const Storyboard = P => {
   const done = e => !!e.boardSkip || e.panels.length > 0 && e.panels.every(p => ok(p) || p.full || p.drafts.full.length);
   const begun = e => e.panels.some(path), marked = e => e.panels.filter(p => path(p) && p.frame.ask?.trim()), n2 = ps => ps.map(p => pad(p.n)).join(', ');
   let doing = new Set();
-  const state = p => doing.has(p) ? ['working', 'ChatGPT is sketching it'] : !path(p) ? ['none', 'Not sketched yet'] : p.frame.ok ? ['finished', 'Approved'] : p.frame.ask?.trim() ? ['review', 'Marked for a redraw'] : p.frame.note ? ['stuck', 'Claude sees a problem'] : ['review', 'Ready to review'];
+  const state = p => doing.has(p) ? ['working', whoDraws('ChatGPT is sketching it')] : !path(p) ? ['none', 'Not sketched yet'] : p.frame.ok ? ['finished', 'Approved'] : p.frame.ask?.trim() ? ['review', 'Marked for a redraw'] : p.frame.note ? ['stuck', 'Claude sees a problem'] : ['review', 'Ready to review'];
 
   /* ---- pictures ---- */
   const open = async src => { const im = new Image(); im.src = src; await im.decode().catch(() => { throw new Error('A storyboard picture could not be opened.'); }); return im; };
@@ -35,7 +35,7 @@ const Storyboard = P => {
     for (let i = 0; i < ps.length; i++) { const p = ps[i], f = frame(p), r = await api('addpicture', { p: pid, ep: P.ref(e), name: `${pad(p.n)}_board`, file: 'x.jpg', b64: cut(im, cs[i]) }); f.drafts.push(r.path); f.see = r.path; f.ok = false; f.note = f.fix = ''; p.poseNew = false; }
   }
   const poseLines = (ps, first) => { const refs = [], lines = []; for (const [i, p] of ps.entries()) { const x = P.poses.refs(p)[0], y = p.pose?.find(z => z.path === x?.path); if (!x) continue; refs.push(x); lines.push(`Image ${first + refs.length - 1} shows the body position for ${ps.length > 1 ? `the ${SPOT[i].toLowerCase()} frame` : 'the person'}: ${y?.shows || y?.name}. Use it for the position of the body, joints and hands only, turned to this shot's camera.`); } return { refs, text: lines.length ? `\n\nPOSES\n${lines.join('\n')}` : '' }; };
-  const step = t => { P.busy.set(KEY, t); P.draw(); };
+  const step = t => { P.busy.set(KEY, whoDraws(t)); P.draw(); };
   async function sketch(e, pid, ps, i) {
     const one = ps.length === 1, rs = P.art(e.refs).slice(0, 8), how = poseLines(ps, rs.length + 1);
     const prompt = `Make a storyboard for the graphic novel ${S.proj.name.toUpperCase()}: ${one ? 'ONE vertical 9:16 sketch of one shot, filling the whole picture.' : GRID}\n\n${LOOK}\n\n${one ? '' : 'Each frame is its own shot with its own camera. Nothing continues from one frame into the next. '}${SHOW}\n\n${one ? `THE SHOT: ${ps[0].title}\n${about(e, ps[0])}` : `THE FRAMES\n\n${SPOT.map((s, k) => ps[k] ? `${s.toUpperCase()}: ${ps[k].title}\n${about(e, ps[k])}` : `${s.toUpperCase()}: leave this frame empty and white.`).join('\n\n')}`}\n\nREFERENCES. Use these for the layout of the places and for which objects each person has. Do not copy their style or detail.\n${rs.map((r, k) => `Image ${k + 1}: ${P.name(r)}`).join('\n') || 'None'}${how.text}\n\n${P.rulesForArt()}`;

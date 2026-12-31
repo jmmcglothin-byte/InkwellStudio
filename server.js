@@ -3,6 +3,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), os = r
 const { spawn } = require('child_process');
 const Plans = require('./plans.js');
 const { addCover } = require('./cover.js');
+const Comfy = require('./comfy.js');
 const PORT = Number(process.env.PORT) || 4747;
 const HOME = process.env.STUDIO_HOME || path.join(os.homedir(), '.graphic-novel-studio');
 const CLAUDE = process.env.STUDIO_CLAUDE_URL || 'https://api.anthropic.com';
@@ -12,7 +13,7 @@ const ELEVEN = process.env.STUDIO_ELEVEN_URL || 'https://api.elevenlabs.io';
 const MASTER = '06 Production/ChatGPT Panel Brief Prompt.md', RULES = '06 Production/Panel Production Rules.md';
 const FOLDERS = ['00 Inbox', '01 Series', '02 Characters', '03 Locations', '04 Episodes', '05 References', '05 References/Inbox', '05 References/Logo', '06 Production', '06 Production/Voices', '06 Production/Workflows', '07 Templates', '99 Archive', 'Finalized'];
 const isProduction = v => fs.existsSync(path.join(v, MASTER)) && fs.existsSync(path.join(v, RULES));
-const DEFAULTS = { mode: 'plan', claudeKey: '', openaiKey: '', elevenKey: '', claudeModel: 'claude-opus-5-6', openaiModel: 'gpt-6.3-astra', claudeEffort: 'high', openaiEffort: 'low', imageModel: 'gpt-image-2.6-flare', projects: [] };
+const DEFAULTS = { mode: 'plan', claudeKey: '', openaiKey: '', elevenKey: '', claudeModel: 'claude-opus-5-6', openaiModel: 'gpt-6.3-astra', claudeEffort: 'high', openaiEffort: 'low', imageModel: 'gpt-image-2.6-flare', artist: 'openai', comfyUrl: Comfy.HOME, comfyTakes: 3, comfyLoras: [], projects: [] };
 const IMG = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
 
 const PoseSearch = require('./posesearch.js');
@@ -312,7 +313,7 @@ async function planChat(p, b, res) {
   const send = o => { if (!stop.signal.aborted) res.write(JSON.stringify(o) + '\n'); }, beat = setInterval(() => send({ wait: 1 }), 15000);
   if (sys.skipped.length) send({ note: `Not sent, because they were too long or missing: ${sys.skipped.join(', ')}` });
   try { await Plans[b.who === 'claude' ? 'claudeText' : 'codexText']({ model: b.who === 'claude' ? config.claudeModel : config.openaiModel, effort: b.who === 'claude' ? config.claudeEffort : config.openaiEffort, system: sys.text, messages: b.messages || [], signal: stop.signal, onText: t => send({ text: t }), onNote: t => send({ note: t }) }); }
-  catch (e) { if (e.name !== 'AbortError') { if (!(e instanceof Plans.PlanError)) console.error(e); send({ error: e.message, limit: e.limit }); } }
+  catch (e) { if (e.name !== 'AbortError') { if (!(e instanceof Plans.PlanError) && !(e instanceof Comfy.ComfyError)) console.error(e); send({ error: e.message, limit: e.limit }); } }
   finally { clearInterval(beat); } res.end();
 }
 async function draw(b) {
@@ -346,10 +347,21 @@ function freshFile(p, stem, ext) {
 }
 const KIND = /^(board_\d{1,2}|\d{2}_(board|sketch|hands|full|bg|nofg|second|far|mid|subject|front|midkey|subjectkey|frontkey|room|inside|window|near|insidekey|windowkey|nearkey)|ref_[a-z0-9-]{1,60})$/;
 const pictureAt = (p, r) => (r.root === 'media' ? inMedia : inVault)(p, r.path, ['.png', '.jpg', '.jpeg', '.webp']);
+// Who draws this one. "mixed" keeps new art with ChatGPT and gives changes and layers to ComfyUI.
+const LAYER = /_(bg|nofg|far|mid|subject|front|midkey|subjectkey|frontkey|room|inside|window|near|insidekey|windowkey|nearkey)$/, CHANGE = /^(Edit Image 1\b|Image 1 is [^.]{0,80}\. Change only)/;
+const kindOf = b => LAYER.test(b.name) ? 'layer' : /_second$/.test(b.name) || CHANGE.test(b.prompt.trim()) ? 'edit' : 'new';
+const byComfy = b => config.artist === 'comfy' || config.artist === 'mixed' && kindOf(b) !== 'new';
+const askClaude = async (system, text, images) => { let out = ''; const o = { model: config.claudeModel, effort: config.claudeEffort, system, messages: [{ who: 'user', text, images }], signal: AbortSignal.timeout(600000), onText: t => { out += t; }, onNote: () => {} }; await Plans.claudeText(o); return out; };
+async function comfyPicture(p, dir, b, files) {
+  const kind = kindOf(b), draft = /^board_|_(board|sketch|hands)$/.test(b.name), names = config.comfyLoras.filter(l => new RegExp(`(^|[^\\p{L}])${l.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu').test(b.prompt));
+  const r = await Comfy.make(config.comfyUrl, { kind, draft, prompt: b.prompt, files, size: b.size, takes: kind === 'layer' || draft ? 1 : kind === 'edit' ? Math.min(2, config.comfyTakes) : config.comfyTakes, loras: draft ? [] : names, think: config.mode === 'plan' ? askClaude : async () => { throw new Error('no plan'); } });
+  const { rel, full } = freshFile(p, `${dir}/Drafts/${b.name}`, '.png'); writeSafe(full, r.data); return { path: rel, by: 'comfy', takes: r.takes, best: r.best, why: r.why };
+}
 async function makePicture(b) {
   const p = project(b.p), dir = epDir(b); if (!KIND.test(b.name || '')) throw new Oops('Bad picture name.');
   if (!b.prompt?.trim()) throw new Oops('Describe the picture first.');
   const refs = (b.refs || []).slice(0, 16), size = SIZES.includes(b.size) ? b.size : SIZES[0], quality = ['low', 'medium', 'high'].includes(b.quality) ? b.quality : 'high', signal = AbortSignal.timeout(290000);
+  if (byComfy(b)) return comfyPicture(p, dir, { ...b, size }, refs.map(x => pictureAt(p, x)));
   if (config.mode === 'plan') { const data = await Plans.codexImage({ model: config.openaiModel, effort: config.openaiEffort, prompt: b.prompt, size, files: refs.map(x => pictureAt(p, x)) }), { rel, full } = freshFile(p, `${dir}/Drafts/${b.name}`, '.png'); writeSafe(full, data); return { path: rel }; }
   try {
     let r;
@@ -517,7 +529,7 @@ function handOff(b) {
 }
 
 /* ---------- routes ---------- */
-const publicState = () => ({ projects: config.projects, claudeModel: config.claudeModel, openaiModel: config.openaiModel, claudeEffort: config.claudeEffort, openaiEffort: config.openaiEffort, imageModel: config.imageModel, mode: config.mode, hasClaude: config.mode === 'plan' ? !!Plans.find('claude') : !!config.claudeKey, hasOpenai: config.mode === 'plan' ? !!Plans.find('openai') : !!config.openaiKey, keyClaude: !!config.claudeKey, keyOpenai: !!config.openaiKey, hasEleven: !!config.elevenKey, dataFolder: HOME, control: !!config.control });
+const publicState = () => ({ projects: config.projects, claudeModel: config.claudeModel, openaiModel: config.openaiModel, claudeEffort: config.claudeEffort, openaiEffort: config.openaiEffort, imageModel: config.imageModel, artist: config.artist, comfyUrl: config.comfyUrl, comfyTakes: config.comfyTakes, comfyLoras: config.comfyLoras, mode: config.mode, hasClaude: config.mode === 'plan' ? !!Plans.find('claude') : !!config.claudeKey, hasOpenai: config.mode === 'plan' ? !!Plans.find('openai') : !!config.openaiKey, keyClaude: !!config.claudeKey, keyOpenai: !!config.openaiKey, hasEleven: !!config.elevenKey, dataFolder: HOME, control: !!config.control });
 // The connector's requests wait here for the app's window, which does them in front of the author and answers.
 const asked = new Map(), queue = []; let listener = null, heard = 0, askedId = 0;
 function dropCommands() { for (const c of asked.values()) c.end(new Oops('The connector was turned off in Settings.')); if (listener) listener({}); }
@@ -537,10 +549,15 @@ const api = {
     if (config.mode === 'plan' && /fable|mythos/i.test(b.claudeModel || '')) throw new Oops('That model can use paid credits instead of your plan. Choose Haiku, Sonnet or Opus.');
     for (const k of ['claudeEffort', 'openaiEffort']) if (Plans.EFFORTS.includes(b[k])) config[k] = b[k];
     for (const k of ['claudeModel', 'openaiModel', 'imageModel']) if (b[k]?.trim?.()) config[k] = b[k].trim();
+    if (['openai', 'mixed', 'comfy'].includes(b.artist)) config.artist = b.artist;
+    if (typeof b.comfyUrl === 'string') config.comfyUrl = Comfy.address(b.comfyUrl || Comfy.HOME);
+    if ([1, 2, 3, 4].includes(Number(b.comfyTakes))) config.comfyTakes = Number(b.comfyTakes);
+    if (Array.isArray(b.comfyLoras)) config.comfyLoras = b.comfyLoras.slice(0, 40).map(l => ({ file: String(l.file || '').slice(0, 200), name: String(l.name || '').trim().slice(0, 60), trigger: String(l.trigger || '').trim().slice(0, 60), strength: Math.min(1.2, Math.max(.1, Number(l.strength) || .6)) })).filter(l => l.file && l.name);
     if (typeof b.control === 'boolean') { config.control = b.control; if (!b.control) dropCommands(); }
     saveConfig(); return publicState();
   },
   'GET hello': () => ({ app: 'Inkwell Studio', version: require('./package.json').version }), 'POST command': takeCommand, 'GET control': nextCommand, 'POST controlled': b => { const c = asked.get(b.id); if (c) c.end(b.error ? new Oops(String(b.error).slice(0, 2000)) : null, b.result); return {}; },
+  'GET comfy': async () => { try { const { base, ...s } = await Comfy.status(config.comfyUrl); return { found: true, ...s }; } catch (e) { return { found: false, error: e.message }; } },
   'GET models': async q => {
     if (config.mode === 'plan') return { models: q.who === 'openai' ? await Plans.codexModels() : [] };
     const who = q.who === 'claude' ? 'claude' : 'openai';
@@ -665,7 +682,7 @@ const server = http.createServer(async (req, res) => {
     // Pictures can take many minutes on a plan, so spaces are sent meanwhile to keep the page's request open.
     if (config.mode === 'plan' && ['picture', 'draw'].includes(name)) {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.write(' '); const beat = setInterval(() => { if (!res.destroyed) res.write(' '); }, 15000); let out;
-      try { out = await fn(b); } catch (e) { if (!(e instanceof Oops) && !(e instanceof Plans.PlanError)) console.error(e); out = { failed: true, error: e.message, status: e.status || 500, limit: e.limit }; } finally { clearInterval(beat); }
+      try { out = await fn(b); } catch (e) { if (!(e instanceof Oops) && !(e instanceof Plans.PlanError) && !(e instanceof Comfy.ComfyError)) console.error(e); out = { failed: true, error: e.message, status: e.status || 500, limit: e.limit }; } finally { clearInterval(beat); }
       return res.end(JSON.stringify(out));
     }
     reply(200, await fn(b));
@@ -673,7 +690,7 @@ const server = http.createServer(async (req, res) => {
     if (e.name === 'AbortError') return res.end();
     if (!(e instanceof Oops || e instanceof Plans.PlanError)) console.error(e);
     const disk = { EACCES: "This computer didn't let the app use that folder.", EPERM: "This computer didn't let the app use that folder.", ENOSPC: 'The disk is full, so nothing was saved.' }[e.code];
-    reply(e.status || 500, { error: e instanceof Oops || e instanceof Plans.PlanError ? e.message : disk || `Something went wrong: ${e.message}` });
+    reply(e.status || 500, { error: e instanceof Oops || e instanceof Plans.PlanError || e instanceof Comfy.ComfyError ? e.message : disk || `Something went wrong: ${e.message}` });
   }
 });
 server.requestTimeout = 0;

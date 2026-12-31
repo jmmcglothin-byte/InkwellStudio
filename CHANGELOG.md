@@ -1,5 +1,13 @@
 # Changes
 
+## 2.4.0
+
+- ComfyUI can now draw, on your own computer. Pictures are free, use none of your ChatGPT plan, and usually take well under a minute each. Nothing leaves your computer.
+- Settings, Models, has a new choice, “Who draws”: ChatGPT for everything, Comfy for everything, or ChatGPT for new pictures and Comfy for changes and parallax layers. ChatGPT stays the default.
+- Claude turns each job into words the Comfy model understands, and picks the references that matter. For new pictures Comfy can draw up to four takes, and Claude picks the best one.
+- Characters you have trained can be named in Settings. Their training is used whenever that name is in the shot.
+- If ComfyUI is closed or missing a model, the app says exactly what to do, and never switches to ChatGPT by itself.
+
 ## 2.3.2
 
 - You can now add your own picture as a panel's second position. Before, only finished art could take one.

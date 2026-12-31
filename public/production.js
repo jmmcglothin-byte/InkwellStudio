@@ -451,7 +451,7 @@ const Production = (() => {
     };
     const addRef = (e, c) => { const r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: clean(String(c.title)), kind: KINDS[c.kind] ? c.kind : 'object', why: String(c.why || ''), desc: String(c.description || ''), match: Array.isArray(c.existing) ? c.existing.map(x => String(x).trim()).slice(0, 8) : [], drafts: [] }; e.refArt.push(r); return r; };
     const ready = ep.refArt.filter(r => !r.exists && !r.drafts.length && !refBusy(r) && r.desc.trim() && !/DECIDE:/.test(r.desc));
-    const status = r => refBusy(r) ? 'ChatGPT is drawing in a new chat' : r.exists ? (r.have?.length ? `Already exists, using ${r.have.length} picture${r.have.length > 1 ? 's' : ''}` : 'Already exists') : r.saved ? 'Approved' : r.drafts.length ? 'Ready to review' : /DECIDE:/.test(r.desc) ? 'Needs your decision' : 'Not made yet';
+    const status = r => refBusy(r) ? whoDraws('ChatGPT is drawing in a new chat') : r.exists ? (r.have?.length ? `Already exists, using ${r.have.length} picture${r.have.length > 1 ? 's' : ''}` : 'Already exists') : r.saved ? 'Approved' : r.drafts.length ? 'Ready to review' : /DECIDE:/.test(r.desc) ? 'Needs your decision' : 'Not made yet';
     const card = r => btn([h('span', { className: 'frame' }, KINDS[r.kind][0], r.exists ? r.have?.length > 0 && h('img', { src: url(r.have[0]), alt: '' }) : r.drafts.length > 0 && h('img', { src: media(r.see || r.drafts[r.drafts.length - 1]), alt: '' })), refBusy(r) && signal(), h('b', {}, r.title), h('span', { className: 'state ' + (refBusy(r) ? 'working' : r.exists || r.saved ? 'finished' : r.drafts.length ? 'review' : /DECIDE:/.test(r.desc) ? 'stuck' : 'none') }, status(r))], () => { looking = r; reviewRef(r); }, { 'aria-label': `${r.title}, ${status(r)}` });
     const panels = library(ep).filter(x => x.root === 'media'), short = shortName;
     const tile = (r, on) => btn([h('img', { src: url(r), alt: '', loading: 'lazy' }), h('span', {}, short(r))], () => flip(r), { 'aria-pressed': String(on), title: on ? 'Remove from this episode' : 'Add to this episode' });
@@ -552,8 +552,8 @@ const Production = (() => {
   const phase1 = p => busy.has(key(p)) ? 'working' : p.bg && (!p.front || p.nofg) ? 'finished' : p.stuck ? 'stuck' : p.passed ? 'layers' : p.full && p.held && !ep?.artOk ? 'held' : p.full ? 'paused' : skt.fresh(p) ? 'review' : skt.stage(p) === 'review' ? 'sketch' : 'none';
   const PHASE = { working: p => busy.get(key(p)) || 'Working', ...Object.fromEntries(Object.entries({ second: 'second position to review', finished: 'layers finished', stuck: 'layers need your decision', layers: 'layers to review', held: 'layers wait for the episode check', paused: 'layers paused', review: '', sketch: '', none: '' }).map(([k, t]) => [k, p => `${skt.status(p)}${t ? `, ${t}` : p.fixNote && k === 'review' ? ', corrected' : ''}`])) };
   const signal = () => h('span', { className: 'signal', 'aria-hidden': 'true' }, [1, 2, 3, 4, 5, 6, 7].map(() => h('i')));
-  const log = (p, who, text) => (p.log ||= []).push({ who, text });
-  const say = (p, t) => { busy.set(key(p), t); draw(); };
+  const log = (p, who, text) => (p.log ||= []).push({ who: who === 'openai' && p.by === 'comfy' && /^(Made|Drew)/.test(text) ? 'comfy' : who, text });
+  const say = (p, t) => { busy.set(key(p), whoDraws(t)); draw(); };
   const info = p => [['Moment', p.moment], ['Shot', p.shot], ['Main subject', p.subject], ['Depth layers, near to far', p.layers.join(', ')], ['Large object in front', p.front], ['Moves on its own', p.move], ['Light', p.light], ['Window shot', p.view === 'window' || p.flow === 'window' ? 'Seen through an opening, with the wall on our side showing around it on every side, by about a fifth of the picture’s width on the left and right. The room behind has one clear vanishing point. No bar or frame crosses a face.' : ''], ['Also', p.extra]].filter(x => x[1]).map(x => x.join(': ')).join('\n');
   const refsFor = () => [...ep.refs, ...ep.panels.filter(x => x.full).map(x => ({ root: 'media', path: x.full })).slice(-3)].slice(0, MAXREFS);
   const same = (a, b) => a.path === b.path && a.root === b.root;
@@ -589,7 +589,7 @@ const Production = (() => {
   }
   const job = (p, fn) => async () => { if (busy.has(key(p))) return; const e = ep, pid = S.proj.id; meterOn(); busy.set(key(p), 'Starting'); draw(); const here = () => { if (S.proj?.id !== pid) throw new Error(`Panel ${pad(p.n)} paused because the project was closed.`); }; try { await fresh(); await fn(e, here, pid); } catch (x) { log(p, 'app', x.message); throw x; } finally { busy.delete(key(p)); await store(e, pid); draw(); meterOff(e, pid).catch(() => {}); } };
   // Every call is a new chat for ChatGPT: it sees only this prompt and these pictures.
-  const picture = async (e, p, kind, prompt, refs, pid) => { const t = Date.now(), r = await api('picture', { p: pid, ep: ref(e), name: `${pad(p.n)}_${kind}`, prompt, refs, size: p.size || size, quality }), s = stat(p); s.pics++; s.secs += Math.round((Date.now() - t) / 1000); (p.drafts[kind] ||= []).push(r.path); return r.path; };
+  const picture = async (e, p, kind, prompt, refs, pid) => { const t = Date.now(), r = await api('picture', { p: pid, ep: ref(e), name: `${pad(p.n)}_${kind}`, prompt, refs, size: p.size || size, quality }), s = stat(p); s.pics++; s.secs += Math.round((Date.now() - t) / 1000); (p.drafts[kind] ||= []).push(r.path); p.by = r.by || ''; if (r.takes > 1) log(p, 'app', `Comfy drew ${r.takes} takes, and Claude chose number ${r.best}.${r.why ? ' ' + r.why : ''}`); return r.path; };
   // What each panel took to make, so slow steps can be found.
   const stat = p => p.stat ||= { pics: 0, secs: 0, claude: 0, you: 0 };
   const rulesForArt = () => { const a = Series.governing(Series.prompt(N.master, 1), /ANATOMY/i); return a ? a + '\n\n' : ''; };
@@ -816,7 +816,7 @@ const Production = (() => {
       !run && p.full && secondView(p, f),
       p.used?.length > 0 && h('details', {}, h('summary', {}, `References used (${p.used.length} of ${MAXREFS})`), p.used.map(x => h('div', { className: 'used' }, h('img', { src: url(x), alt: '', loading: 'lazy' }), h('span', {}, h('b', {}, name(x)), h('span', { className: 'soft' }, x.for || ''))))),
       p.effects && h('details', {}, h('summary', {}, 'Claude’s animation direction'), h('p', {}, p.effects)), p.plan && h('details', {}, h('summary', {}, 'Layer prompts'), Object.entries(p.plan).filter(x => x[1]).map(([k, t]) => h('p', { className: 'soft', style: 'white-space:pre-wrap' }, h('b', {}, `${pad(p.n)}_${k} `), t))),
-      (p.log || []).length > 0 && h('details', {}, h('summary', {}, 'History'), p.log.map(x => h('p', { className: 'soft' }, h('b', {}, { claude: 'Claude: ', openai: 'ChatGPT: ', user: 'You: ', app: 'App: ' }[x.who]), x.text))));
+      (p.log || []).length > 0 && h('details', {}, h('summary', {}, 'History'), p.log.map(x => h('p', { className: 'soft' }, h('b', {}, { claude: 'Claude: ', openai: 'ChatGPT: ', comfy: 'Comfy: ', user: 'You: ', app: 'App: ' }[x.who]), x.text))));
     openLook(skt.compare(p, shown, past) || big, side, at);
   }
   let moving = null;
